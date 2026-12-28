@@ -37,6 +37,7 @@ class PPU {
 
   oddFrame = false;
   nmi = false;
+  nmiSuppressed = false;     // Set by a $2002 read at the start of vblank, skips that frame's NMI only
   scanline = 0;     // Represent which row of the screen, a scanline is 1 pixel high
   cycle = 0;        // Represent current column of the screen
   frameComplete = false;
@@ -232,9 +233,10 @@ class PPU {
     }   // End of VISIBLE SCAN LINES ((-1) 0 to 239)
 
     if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle === 15) {
-      if (this.controlRegister.isNmiEnabled()) {
+      if (this.controlRegister.isNmiEnabled() && !this.nmiSuppressed) {
         this.nmi = true;                                // The PPU must inform the CPU about the nmi(), and this can be done in the bus
       }
+      this.nmiSuppressed = false;
     }
 
     if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle === 1) {
@@ -394,7 +396,7 @@ class PPU {
         break;
       case 0x0002: // Status
         if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle < 4 && this.cycle > 0) {    // This is to emulate NMI suppression
-          this.controlRegister.clearNMI();
+          this.nmiSuppressed = true;
         }
 
         // if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle === 2) {    // This is to emulate 
@@ -564,6 +566,7 @@ class PPU {
     this.oddFrame = false;
     this.frameComplete = false;
     this.nmi = false;
+    this.nmiSuppressed = false;
     this.palettes = new MemoryArea();
     this.nameTables.reset();
   }

@@ -49,6 +49,13 @@ class CPU {
   }
 
   /**
+   *  True between instructions when no NMI is waiting, since NMI goes first. irq() itself checks the I flag.
+   */
+  isReadyForIRQ() {
+    return this.cycles === 0 && !this.interruptNMI;
+  }
+
+  /**
    *  Fetches an instruction's data from a location pointed to by the absolute address.
    *  Addressing mode IMP does not have anything to fetch because those operations have no operand.
    */
@@ -328,8 +335,8 @@ class CPU {
 
       this.statusRegister.clearFlag(Flags.B);
       this.statusRegister.setFlag(Flags.U);
-      this.statusRegister.setFlag(Flags.I);
       this.write(0x0100 + this.stackPointer.get(), this.statusRegister.get());
+      this.statusRegister.setFlag(Flags.I);
       this.stackPointer.decrement();
 
       this.absoluteAddress.set(0xFFFE);
@@ -351,8 +358,8 @@ class CPU {
 
     this.statusRegister.clearFlag(Flags.B);
     this.statusRegister.setFlag(Flags.U);
-    this.statusRegister.setFlag(Flags.I);
     this.write(0x0100 + this.stackPointer.get(), this.statusRegister.get());
+    this.statusRegister.setFlag(Flags.I);
     this.stackPointer.decrement();
 
     this.absoluteAddress.set(0xFFFA);

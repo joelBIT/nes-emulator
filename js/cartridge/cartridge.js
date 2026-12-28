@@ -131,10 +131,6 @@ export class Cartridge {
     return this.mapper.irqState();
   }
 
-  clearIRQ() {
-    this.mapper.irqClear();
-  }
-
   setProgramROM(cartridge, index) {
     this.programBanks = this.header.getProgramChunks();
     const programMemoryLength = this.programBanks * this.SIXTEEN_KILOBYTES;

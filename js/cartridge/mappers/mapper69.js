@@ -1,6 +1,5 @@
 import { Mapper } from "./mapper.js";
 import { Mirror } from "../../mirror.js";
-import { ProgramRAM } from "../memory/ProgramRAM.js";
 
 /**
  * The Sunsoft FME-7 is a mapper IC used by Sunsoft in several of its games. It is nearly identical to the Sunsoft 5A
@@ -33,7 +32,6 @@ export class MapperSixtyNine extends Mapper {
 
   characterBank = new Uint8Array(8);
   programBank = new Uint8Array(4);
-  programRAM = new ProgramRAM();
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
@@ -52,13 +50,11 @@ export class MapperSixtyNine extends Mapper {
    */
   mapReadByCPU(address) {
     if (address >= 0x6000 && address <= 0x7FFF) {
-      if (this.programRamSelected && this.programRamEnabled) {
-        return this.programRAM.read(address & 0x1FFF);
+      // Only reached when the cartridge RAM is not mapped here, see handlesProgramRAM()
+      if (this.programRamSelected) {
+        return -1;      // RAM selected but disabled: nothing is mapped, so there is no ROM address
       }
-      if (this.programRamSelected && !this.programRamEnabled) {
-        return 0x00;
-      }
-      return this.programRamBank * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
+      return (this.programRamBank & this.programMemoryMask) * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
     }
 
     if (address >= 0x8000 && address <= 0x9FFF) {
@@ -95,12 +91,6 @@ export class MapperSixtyNine extends Mapper {
    *
    */
   mapWriteByCPU(address, data) {
-    if (address >= 0x6000 && address <= 0x7FFF) {
-      if (this.programRamSelected && this.programRamEnabled) {
-        this.programRAM.write(address & 0x1FFF, data);
-      }
-    }
-
     if (address >= 0x8000 && address <= 0x9FFF) {
       this.commandRegister[0] = data & 0x0F;
     }
@@ -120,7 +110,7 @@ export class MapperSixtyNine extends Mapper {
         case 0x8:
           this.programRamSelected = data & 0x40;
           this.programRamEnabled = data & 0x80;
-          this.programRamBank = data & 0x1F;
+          this.programRamBank = data & 0x3F;
           break;
         case 0x9:
           this.programBank[0] = data & this.programMemoryMask;
@@ -150,6 +140,7 @@ export class MapperSixtyNine extends Mapper {
         case 0xD:
           this.irqEnabled = data & 0x01;
           this.counterEnabled = data & 0x80;
+          this.irqActive = false;     // Writing this register acknowledges the IRQ
           break;
         case 0xE:
           this.counter[0] = (this.counter[0] & 0xFF00) | data;
@@ -204,7 +195,7 @@ export class MapperSixtyNine extends Mapper {
   }
 
   handlesProgramRAM() {
-    return !this.programRamEnabled;
+    return !(this.programRamSelected && this.programRamEnabled);
   }
 
   hasCycleCounter() {
@@ -216,16 +207,14 @@ export class MapperSixtyNine extends Mapper {
    * executed.
    */
   tickCycleCounter() {
-    if (this.irqEnabled && this.counterEnabled) {
+    if (this.counterEnabled) {
       this.ppuCycles++;
-      if (this.ppuCycles % 3 === 0) {
-        if (this.counter[0] === 0xFFFF) {
-          this.counter[0] = 0x0000;
+      if (this.ppuCycles === 3) {
+        this.ppuCycles = 0;
+        this.counter[0]--;      // Keeps counting whether or not the IRQ is enabled
+        if (this.counter[0] === 0xFFFF && this.irqEnabled) {
           this.irqActive = true;
-        } else {
-          this.counter[0]--;
         }
-        this.ppuCycles = 0;   // Reset PPU cycles so it never exceeds value 3
       }
     }
   }
@@ -249,12 +238,12 @@ export class MapperSixtyNine extends Mapper {
     this.counterEnabled = false;
     this.irqActive = false;
     this.counter[0] = 0x0000;
+    this.ppuCycles = 0;
 
     this.programRamEnabled = false;
     this.programRamSelected = false;   // If false, program ROM is selected
     this.programMemoryMask = this.programBanks === 16 ? 0x1F : 0x0F;
     this.programRamBank = 0;
-    this.programRAM = new ProgramRAM();
     this.mirrorMode = Mirror.HARDWARE;
   }
 }
