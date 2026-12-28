@@ -314,7 +314,7 @@ class CPU {
     this.registerX.reset();
     this.registerY.reset();
     this.stackPointer.reset(0xFD);
-    this.statusRegister.reset(0x00 | Flags.U);
+    this.statusRegister.reset(Flags.U | Flags.I);    // A real 6502 comes out of reset with IRQs disabled
     this.fetched.set(0x00);
     this.absoluteAddress.set(0x0000);
     this.relativeAddress.set(0x0000);

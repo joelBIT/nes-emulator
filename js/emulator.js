@@ -10,6 +10,38 @@ const controller2 = new Controller();
 const controllerConfiguration = [];
 let animationFrameID;
 
+const FRAME_DURATION = 1000 / 60.0988;    // Milliseconds per NTSC frame
+const TIMING_SLACK = 2;                   // Milliseconds a screen refresh may come early and still get its frame
+let lastTime;
+let owed = 0;                             // Elapsed time that has not been emulated yet
+
+/**
+ * Called once per screen refresh. Elapsed time, not the refresh rate, decides whether a frame is emulated. At most one
+ * frame is run per refresh, so every frame is shown (many games flicker sprites on alternate frames) and sound writes
+ * do not arrive in bursts.
+ *
+ * @param now   timestamp in milliseconds given by requestAnimationFrame
+ */
+function tick(now) {
+  owed += now - (lastTime ?? now);
+  lastTime = now;
+  if (owed >= FRAME_DURATION - TIMING_SLACK) {
+    runFrame();
+    owed = Math.min(owed - FRAME_DURATION, FRAME_DURATION);    // Forget older debt instead of fast-forwarding
+  }
+  animationFrameID = requestAnimationFrame(tick);
+}
+
+function runFrame() {
+  do {
+    let writes = bus.clock();
+    if (writes.length > 0) {          // Check if any writes to the APU has been performed
+      postMessage(writes.pop());      // If yes, post the address and data to the APU via main thread
+    }
+  } while (!ppu.isFrameCompleted());
+  ppu.frameComplete = false;
+}
+
 /**
  * This class is a worker thread handling the communication between the user interface and the NES. Conceptually, this
  * class can be viewed as the NES console. A player puts in a cartridge into the console, or press buttons on a
@@ -44,17 +76,9 @@ self.onmessage = function(message) {
       bus.reset();
       postMessage({address: 0x5001, data: bus.collectAllSamples()});      // Send all DMC samples to the DMC in the APU
 
-      function tick() {
-        do {
-          let writes = bus.clock();
-          if (writes.length > 0) {          // Check if any writes to the APU has been performed
-            postMessage(writes.pop());      // If yes, post the address and data to the APU via main thread
-          }
-        } while (!ppu.isFrameCompleted());
-        ppu.frameComplete = false;
-        animationFrameID = requestAnimationFrame(tick);
-      }
-        requestAnimationFrame(tick);
+      lastTime = undefined;       // Start timing afresh for the new game
+      owed = 0;
+      animationFrameID = requestAnimationFrame(tick);
       break;
     case 'keyup':
       keyUp(message.data.value);

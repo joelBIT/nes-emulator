@@ -423,7 +423,7 @@ class PPU {
           data = this.dataBuffer;
           this.dataBuffer = this.readMemory(this.scrollVRAM.getRegister() - 0x1000);
         }
-        this.scrollVRAM.setRegister(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
+        this.setVRAMAddress(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
         return data;
     }
 
@@ -484,14 +484,30 @@ class PPU {
           this.addressLatch = 1;
         } else {
           this.scrollTRAM.setRegister((this.scrollTRAM.getRegister() & 0xFF00) | data);     // Tram holds the desired scroll address which the PPU uses to refresh VRAM
-          this.scrollVRAM.setRegister(this.scrollTRAM.getRegister());
+          this.setVRAMAddress(this.scrollTRAM.getRegister());
           this.addressLatch = 0;
         }
         break;
       case 0x0007: // PPU Data
         this.writeMemory(this.scrollVRAM.getRegister(), data);
-        this.scrollVRAM.setRegister(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
+        this.setVRAMAddress(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
         break;
+    }
+  }
+
+  /**
+   * Sets the VRAM address on behalf of the CPU ($2006 and $2007). Bit 12 of the address is the A12 line that the MMC3
+   * counts, so a change from 0 to 1 clocks the mapper. While rendering, clock() already does this once per scanline.
+   *
+   * @param address     the new VRAM address
+   */
+  setVRAMAddress(address) {
+    const wasHigh = this.scrollVRAM.getRegister() & 0x1000;
+    this.scrollVRAM.setRegister(address);
+    const rendering = this.scanline < this.POST_RENDER_IDLE_LINE
+      && (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites());
+    if (!wasHigh && (address & 0x1000) && !rendering) {
+      this.cartridge.getMapper().scanLine();
     }
   }
 
