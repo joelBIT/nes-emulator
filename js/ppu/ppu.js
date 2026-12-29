@@ -36,6 +36,7 @@ class PPU {
   controlRegister = new ControlRegister();
 
   oddFrame = false;
+  skipDot = false;           // Decided at the end of the pre-render line, before the dot is actually skipped
   nmi = false;
   nmiCancelled = false;      // Set by a $2002 read just after vblank starts, withdraws that frame's NMI only
   vblankSuppressed = false;  // Set by a $2002 read just before vblank starts, so the flag is never set that frame
@@ -164,8 +165,13 @@ class PPU {
         this.foreground.clearShifters();
       }
 
-      if (this.scanline === this.VISIBLE_FRAME_START && this.cycle === 0 && this.oddFrame && (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites())) {
+      if (this.scanline === this.PRE_VISIBLE_FRAME_LINE && this.cycle === 337) {
+        this.skipDot = this.oddFrame && Boolean(this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites());
+      }
+
+      if (this.scanline === this.VISIBLE_FRAME_START && this.cycle === 0 && this.skipDot) {
         this.cycle++;     // "Odd Frame" cycle skip
+        this.skipDot = false;
       }
 
       if ((this.cycle >= 2 && this.cycle < 258) || (this.cycle >= 321 && this.cycle < 338)) {
@@ -451,10 +457,17 @@ class PPU {
       case 0x0000: // Control
         const alreadyEnabled = this.controlRegister.isNmiEnabled();
         this.controlRegister.setRegister(data);
-        if (!alreadyEnabled && this.controlRegister.isNmiEnabled() > 0 && (this.statusRegister.getRegister() & 0x80) > 0) {
+        // On the last dot of vblank the flag is about to be cleared, too late for enabling to raise an NMI
+        const vblankEnding = this.scanline === this.PRE_VISIBLE_FRAME_LINE && this.cycle === 0;
+        if (!alreadyEnabled && this.controlRegister.isNmiEnabled() > 0 && (this.statusRegister.getRegister() & 0x80) > 0 && !vblankEnding) {
           this.nmi = true;          // Invokes NMI immediately because nmi is set in control register when VBLANK is already set in status register
         }
         
+        // Disabling NMI just as vblank starts withdraws it before the CPU has seen it
+        if (!this.controlRegister.isNmiEnabled() && this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle < 3) {
+          this.nmiCancelled = true;
+        }
+
         this.scrollTRAM.setNameTableX(this.controlRegister.getNameTableX());
         this.scrollTRAM.setNameTableY(this.controlRegister.getNameTableY());
         break;
@@ -585,7 +598,7 @@ class PPU {
     this.oddFrame = false;
     this.frameComplete = false;
     this.nmi = false;
-    this.nmiCancelled = this.vblankSuppressed = false;
+    this.nmiCancelled = this.vblankSuppressed = this.skipDot = false;
     this.palettes = new MemoryArea();
     this.nameTables.reset();
   }
