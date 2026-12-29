@@ -39,6 +39,7 @@ window.onload = () => {
 worker.onmessage = function(message) {
   if (message.data.event === 'error') {
     alert(message.data.message);
+    document.getElementById("nesfile").value = '';   // Lets the player pick a file again
     return;
   }
   nesWorkletNode?.port?.postMessage(message.data);   // Send address and data to APU
@@ -103,12 +104,6 @@ function readFile(event) {
 document.getElementById("nesfile").addEventListener('change', input => {
   if (!input.target.files.length) {
     alert('No file');
-    return;
-  }
-
-  if (input.target.files[0].type !== 'application/x-nes-rom') {
-    document.getElementById("nesfile").value = '';
-    alert('File is not a NES ROM');
     return;
   }
 
