@@ -20,6 +20,12 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
     - 1.Branch_Basics.nes :heavy_check_mark:
     - 2.Backward_Branch.nes :heavy_check_mark:
     - 3.Forward_Branch.nes :heavy_check_mark:
+  - cpu_interrupts_v2 test passes
+    - 1-cli_latency.nes :heavy_check_mark:
+    - 2-nmi_and_brk.nes :heavy_check_mark:
+    - 3-nmi_and_irq.nes :heavy_check_mark:
+    - 4-irq_and_dma.nes :heavy_check_mark:
+    - 5-branch_delays_irq.nes :heavy_check_mark:
 
 <br><br>
 
