@@ -43,6 +43,17 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
   - 09.timing_basics.nes :heavy_check_mark:
   - 10.timing_order.nes :heavy_check_mark:
   - 11.edge_timing.nes :heavy_check_mark:
+- ppu_vbl_nmi test passes
+  - 01-vbl_basics.nes :heavy_check_mark:
+  - 02-vbl_set_time.nes :heavy_check_mark:
+  - 03-vbl_clear_time.nes :heavy_check_mark:
+  - 04-nmi_control.nes :heavy_check_mark:
+  - 05-nmi_timing.nes :heavy_check_mark:
+  - 06-suppression.nes :heavy_check_mark:
+  - 07-nmi_on_timing.nes :heavy_check_mark:
+  - 08-nmi_off_timing.nes :heavy_check_mark:
+  - 09-even_odd_frames.nes :heavy_check_mark:
+  - 10-even_odd_timing.nes :heavy_check_mark:
   
 <br><br>
 
