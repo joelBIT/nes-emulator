@@ -160,10 +160,10 @@ export class SquareChannel {
 
   getOutput(time) {
     this.frequency = 1789773.0 / (16.0 * (this.sequencer.getReloadValue() + 1));
-    this.amplitude = (this.envelope.getOutput() - 1) / 16.0;
+    this.amplitude = this.envelope.getOutput() / 16.0;
     const sample = this.sample(time);
 
-    if (this.lengthCounter.getCounter() > 0 && this.sequencer.getTimer() >= 8 && !this.sweeper.isMuted() && this.envelope.getOutput() > 2) {
+    if (this.lengthCounter.getCounter() > 0 && this.sequencer.getTimer() >= 8 && !this.sweeper.isMuted() && this.envelope.getOutput() > 0) {
       this.output += (sample - this.output) * 0.5;
     } else {
       this.output = 0.0;

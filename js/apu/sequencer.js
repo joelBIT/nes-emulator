@@ -13,10 +13,14 @@ export class Sequencer {
   reload = new Uint16Array(1);
   output = new Uint8Array(1);
 
-  reloadTable = [0, 4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 1016, 2034, 4068];      // NTSC
+  reloadTable = [4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068];      // NTSC, in CPU cycles
 
+  /**
+   * The table is in CPU cycles, but the timer is clocked once per APU cycle (every other CPU cycle), and it takes
+   * reload + 1 clocks to run out.
+   */
   setReloadFromTable(index) {
-    this.reload[0] = this.reloadTable[index];
+    this.reload[0] = this.reloadTable[index] / 2 - 1;
   }
 
   decrementTimer() {
