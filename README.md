@@ -13,10 +13,10 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 
  💻 <b>CPU</b>
   - All official instructions are implemented
-  - nestest passes :heavy_check_mark:
-  - NEStress CPU tests passes :heavy_check_mark:
-  - NES 6502 Timing test passes :heavy_check_mark:
-  - NES 6502 Branch Timing test passes :heavy_check_mark:
+  - nestest passes
+  - NEStress CPU tests passes
+  - NES 6502 Timing test passes
+  - NES 6502 Branch Timing test passes
     - 1.Branch_Basics.nes :heavy_check_mark:
     - 2.Backward_Branch.nes :heavy_check_mark:
     - 3.Forward_Branch.nes :heavy_check_mark:
@@ -25,13 +25,13 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 
 <b>🖥️ PPU</b>
 - Implemented as NTSC
-- NTSC NES PPU tests passes :heavy_check_mark:
+- NTSC NES PPU tests passes
   - palette_ram.nes :heavy_check_mark:
   - sprite_ram.nes :heavy_check_mark:
   - vbl_clear_time.nes :heavy_check_mark:
   - vram_access.nes :heavy_check_mark:
-- NES OAM Read test passes :heavy_check_mark:
-- NTSC NES PPU Sprite 0 test passes :heavy_check_mark:
+- NES OAM Read test passes
+- NTSC NES PPU Sprite 0 test passes
   - 01.basics.nes :heavy_check_mark:
   - 02.alignment.nes :heavy_check_mark:
   - 03.corners.nes :heavy_check_mark:
@@ -50,6 +50,16 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
   - All five channels (Square1, Square2, Triangle, Noise, DMC) are implemented
   - The APU needs some polishing but sounds decent most of the time
 
+<br><br>
+
+<b>:video_game: Mappers</b>
+- NTSC NES MMC3 IRQ Counter tests passes
+  - 1.Clocking.nes :heavy_check_mark:
+  - 2.Details.nes :heavy_check_mark:
+  - 3.A12_clocking.nes :heavy_check_mark:
+  - 4.Scanline_timing.nes :heavy_check_mark:
+  - 6.MMC3_rev_B.nes :heavy_check_mark:
+  
 <br><br>
 
 🔌 <b>Cartridge</b>
