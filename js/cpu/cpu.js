@@ -15,6 +15,11 @@ import { StatusRegister } from "./registers/statusRegister.js";
 // Operations that take an extra cycle when indexed addressing crosses a page (writes always take the longer time)
 const PAGE_CROSS_OPERATIONS = new Set(['ADC', 'AND', 'CMP', 'EOR', 'LAX', 'LDA', 'LDX', 'LDY', 'NOP', 'ORA', 'SBC']);
 
+const BRANCHES = new Set(['BCC', 'BCS', 'BEQ', 'BMI', 'BNE', 'BPL', 'BVC', 'BVS']);
+
+// Cycles left of BRK or IRQ when it is decided which vector to use
+const VECTOR_CHOICE = 3;
+
 class CPU {
   instructions = new Map();
   accumulator = new Accumulator();
@@ -41,6 +46,9 @@ class CPU {
   nmiSampled = false;       // Interrupts noticed by the last poll, taken before the next instruction
   irqSampled = false;
   instruction = null;       // Fetched instruction that has not yet been executed
+  irqStarting = false;      // True during the first cycles of an IRQ sequence, before the vector is chosen
+  nmiHijack = false;        // An NMI arriving early in BRK or IRQ makes them jump through the NMI vector
+  latePoll = false;         // Branches that cross a page poll once more
 
   constructor() {
     this.createInstructions();
@@ -86,7 +94,8 @@ class CPU {
         this.nmi();
       } else if (this.irqSampled) {
         this.irqSampled = false;
-        this.irq();
+        this.irqStarting = true;
+        this.cycles = 7;
       } else {
         this.operationCode.set(this.read(this.programCounter.get()));
         this.programCounter.increment();
@@ -99,8 +108,21 @@ class CPU {
 
     // Interrupts are polled on the second to last cycle. The instruction has not executed yet at that point, so CLI,
     // SEI and PLP take effect one instruction late, as on real hardware.
-    if (this.cycles === 1 && this.instruction) {
+    // BRK and the interrupt sequences do not poll, so the first instruction of a handler always runs.
+    if (this.cycles === 1 && this.instruction && this.instruction.name !== 'BRK') {
       this.pollInterrupts();
+    } else if (this.cycles === 1 && this.latePoll) {
+      this.latePoll = false;
+      this.nmiSampled ||= this.interruptNMI;
+      this.irqSampled ||= this.irqLine && this.statusRegister.getFlag(Flags.I) === 0;
+    }
+
+    if (this.cycles === VECTOR_CHOICE && (this.irqStarting || this.instruction?.name === 'BRK')) {
+      this.nmiHijack = this.interruptNMI;
+      if (this.irqStarting) {
+        this.irqStarting = false;
+        this.irq();
+      }
     }
 
     if (this.cycles === 0 && this.instruction) {
@@ -110,6 +132,7 @@ class CPU {
       this.statusRegister.setFlag(Flags.U);
       instruction.addressMode.operation();
       instruction.operation();      // A taken branch adds cycles here
+      this.latePoll = this.cycles === 2 && BRANCHES.has(instruction.name);
       this.statusRegister.setFlag(Flags.U);
 
       if (instruction.name === 'RTI') {
@@ -367,6 +390,7 @@ class CPU {
 
     this.cycles = 8;
     this.instruction = null;
+    this.irqStarting = this.nmiHijack = this.latePoll = false;
     this.irqLine = this.interruptNMI = this.nmiSampled = this.irqSampled = false;
   }
 
@@ -386,10 +410,20 @@ class CPU {
     this.statusRegister.setFlag(Flags.I);
     this.stackPointer.decrement();
 
-    this.absoluteAddress.set(0xFFFE);
-    this.programCounter.set((this.read(0xFFFF) << 8) | this.read(0xFFFE));
+    this.programCounter.set(this.readInterruptVector());
+  }
 
-    this.cycles = 7;
+  /**
+   *  The vector for IRQ and BRK, or the NMI vector if an NMI has taken over the sequence.
+   */
+  readInterruptVector() {
+    let vector = 0xFFFE;
+    if (this.nmiHijack) {
+      this.nmiHijack = false;
+      this.interruptNMI = this.nmiSampled = false;
+      vector = 0xFFFA;
+    }
+    return this.read(vector) | (this.read(vector + 1) << 8);
   }
 
   /**
@@ -599,7 +633,7 @@ class CPU {
     this.statusRegister.clearFlag(Flags.B);
     this.statusRegister.setFlag(Flags.I);
 
-    this.programCounter.set(this.read(0xFFFE) | (this.read(0xFFFF) << 8));
+    this.programCounter.set(this.readInterruptVector());
 
     return 0;
   }

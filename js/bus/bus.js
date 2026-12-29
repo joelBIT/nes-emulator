@@ -2,6 +2,7 @@ import { ppu } from '../ppu/ppu.js';
 import { cpu } from '../cpu/cpu.js';
 import { DMA } from './dma.js';
 import { SystemClock } from "./systemClock.js";
+import { FrameCounter } from "../apu/frameCounter.js";
 
 /**
  * A bus is used for communication between NES components such as CPU, Memory, and PPU (i.e., the communication that
@@ -15,6 +16,7 @@ export class Bus {
   writes = [];                                // Contain writes made by the CPU to the APU
   dma = new DMA();
   systemClock = new SystemClock();
+  frameCounter = new FrameCounter();
 
   // NES components
   cpu;
@@ -65,6 +67,7 @@ export class Bus {
     }
 
     if (this.systemClock.isTimeToClockCPU()) {
+      this.frameCounter.clock();      // Keeps running while DMA halts the CPU
       if (this.dma.isTransfer()) {
         if (this.dma.isDummy()) {
           if (this.systemClock.isTimeToAllowDMA()) {
@@ -82,8 +85,8 @@ export class Bus {
           }
         }
       } else {
-        // The mapper holds the IRQ line until the game acknowledges it. The CPU polls it during each instruction.
-        cpu.setIRQLine(this.cartridge.irqState());
+        // The mapper and frame counter hold the IRQ line until acknowledged. The CPU polls it during each instruction.
+        cpu.setIRQLine(this.cartridge.irqState() || this.frameCounter.irq);
         cpu.clock();
       }
     }
@@ -101,7 +104,7 @@ export class Bus {
     } else if (address >= 0x2000 && address <= 0x3FFF) {
       return this.ppu.readRegister(address & 0x0007);          // PPU Address range, mirrored every 8
     } else if (address === 0x4015) {
-      return 0x00;
+      return this.frameCounter.readStatus();
     } else if (address === 0x4016) {
       const data = (this.controllerState[this.CONTROLLER_1] & 0x80) >> 7;
       this.controllerState[this.CONTROLLER_1] <<= 1;      // Read out the MSB of the controller status word
@@ -136,7 +139,7 @@ export class Bus {
         this.controllerState[this.CONTROLLER_2] = this.controllers[this.CONTROLLER_2].getActiveButton();
       }
     } else if (address === 0x4017) {
-      
+      this.frameCounter.write(data, this.systemClock.isTimeToReadBus());
     } else if (address >= 0x6000) {
       this.cartridge.writeByCPU(address, data);
     }
@@ -162,6 +165,7 @@ export class Bus {
     this.cpu.reset();
     this.ppu.reset();
     this.dma.reset();
+    this.frameCounter.reset();
     for (let i = 0; i < this.controllers.length; i++) {
       this.controllers[i].reset();
     }
