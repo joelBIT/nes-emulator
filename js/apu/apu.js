@@ -142,7 +142,11 @@ export class APU {
    * Unlike the Square channels, we have no control over the Triangle channel's volume or tone. The Triangle channel
    * is manipulated via ports $4008-$400B.
    */
-  write(address, data, sample) {
+  write(address, data, pages) {
+    if (pages) {      // Cartridge memory for the DMC, sent ahead of a sample starting or after a bank switch
+      this.deltaModulationChannel.updateMemory(pages);
+    }
+
     switch (address) {
 
         /*
@@ -293,6 +297,10 @@ export class APU {
         this.deltaModulationChannel.setLoadCounter(data & 0x7F);
         break;
 
+      case 0x4012:
+        this.deltaModulationChannel.setSampleAddress(data);
+        break;
+
       case 0x4013:
         this.deltaModulationChannel.setSampleLength(data);
         break;
@@ -313,9 +321,6 @@ export class APU {
         this.deltaModulationChannel.setEnabled(data & 0x10);
 
         this.deltaModulationChannel.clearInterrupt();
-        if (sample) {
-          this.deltaModulationChannel.setSample(sample);
-        }
 
         if (!this.squareChannel1.isEnabled()) {
           this.squareChannel1.clearCounter();

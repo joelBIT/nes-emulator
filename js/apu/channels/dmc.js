@@ -28,13 +28,13 @@ export class DeltaModulationChannel {
   index = 0;    // index to the rateTable
   output = 0.0;
   sampleLength = new Uint16Array(1);
+  sampleAddress = new Uint16Array(1);
   bytesRemaining = new Uint16Array(1);   // // bytes remaining in the sample
   sampleBuffer = new Uint8Array(1);
   LEVEL_CONVERSION = 10;      // Convert output level before it is used in the mixer
 
-  latestSample = null;      // Bytes read at the last $4015 write, used when a sample (re)starts
-  sample = null;            // Bytes of the sample being played
-  position = 0;
+  memory = new Uint8Array(0x8000);      // Copy of the CPU's $8000 - $FFFF
+  nextSampleAddress = new Uint16Array(1);
 
   // Output unit
   shiftRegister = new Uint8Array(1);
@@ -67,12 +67,23 @@ export class DeltaModulationChannel {
   }
 
   /**
-   * Receives the bytes at the address and length given by $4012 and $4013.
+   * Sample address = %11AAAAAA.AA000000 = $C000 + (A * 64)
    *
-   * @param sample      a Uint8Array with the sample data
+   * @param address     the address byte AAAA.AAAA (bits 7-0)
    */
-  setSample(sample) {
-    this.latestSample = sample;
+  setSampleAddress(address) {
+    this.sampleAddress[0] = 0xC000 | (address << 6);
+  }
+
+  /**
+   * Keeps this channel's copy of $8000 - $FFFF in step with the banks switched in by the mapper.
+   *
+   * @param pages     array of {address, bytes}
+   */
+  updateMemory(pages) {
+    for (const {address, bytes} of pages) {
+      this.memory.set(bytes, address - 0x8000);
+    }
   }
 
   /**
@@ -109,8 +120,7 @@ export class DeltaModulationChannel {
   }
 
   restartSample() {
-    this.sample = this.latestSample;
-    this.position = 0;
+    this.nextSampleAddress[0] = this.sampleAddress[0];
   }
 
   clock() {
@@ -130,8 +140,8 @@ export class DeltaModulationChannel {
    * Any time the sample buffer is in an empty state and bytes remaining is not zero (including just after a write
    * to $4015 that enables the channel, regardless of where that write occurs relative to the bit counter mentioned
    * below), the following occur:
-   * - The sample buffer is filled with the next byte of the sample. The bus has already handled the address, including
-   *   the wrap from $FFFF to $8000.
+   * - The sample buffer is filled with the byte at nextSampleAddress.
+   * - The nextSampleAddress is incremented; if it exceeds $FFFF, it is wrapped around to $8000.
    * - The bytesRemaining counter is decremented; if it becomes zero and the loop flag is set, the sample is restarted;
    *   otherwise, if the bytesRemaining counter becomes zero and the IRQ enabled flag is set, the interrupt flag is set.
    * - At any time, if the interrupt flag is set, the CPU's IRQ line is continuously asserted until the interrupt flag is
@@ -139,7 +149,12 @@ export class DeltaModulationChannel {
    */
   clockMemoryReader() {
     if (this.sampleBuffer[0] === 0 && this.bytesRemaining[0] !== 0) {
-      this.sampleBuffer[0] = this.sample?.[this.position++] ?? 0;
+      this.sampleBuffer[0] = this.memory[this.nextSampleAddress[0] - 0x8000];
+      if (this.nextSampleAddress[0] === 0xFFFF) {
+        this.nextSampleAddress[0] = 0x8000;
+      } else {
+        this.nextSampleAddress[0]++;
+      }
       this.bytesRemaining[0]--;
       if (this.bytesRemaining[0] === 0 && this.loop) {
         this.restartSample();
@@ -209,8 +224,8 @@ export class DeltaModulationChannel {
     this.sampleLength[0] = 0x0000;
     this.bytesRemaining[0] = 0x0000;
     this.sampleBuffer[0] = 0x00;
-    this.latestSample = this.sample = null;
-    this.position = 0;
+    this.memory.fill(0);
+    this.sampleAddress[0] = this.nextSampleAddress[0] = 0xC000;
     this.shiftRegister[0] = 0x00;
     this.bitsRemaining = 0;
   }

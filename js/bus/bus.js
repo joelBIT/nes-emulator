@@ -4,6 +4,8 @@ import { DMA } from './dma.js';
 import { SystemClock } from "./systemClock.js";
 import { FrameCounter } from "../apu/frameCounter.js";
 
+const DMC_PAGES = [0x8000, 0xC000, 0xE000];     // The parts of cartridge memory the DMC can reach
+
 /**
  * A bus is used for communication between NES components such as CPU, Memory, and PPU (i.e., the communication that
  * takes place within the actual NES console). When a cartridge has been inserted into the console, the bus is used for
@@ -17,8 +19,8 @@ export class Bus {
   dma = new DMA();
   systemClock = new SystemClock();
   frameCounter = new FrameCounter();
-  dmcSampleAddress = 0;                       // Last values written to $4012 and $4013
-  dmcSampleLength = 0;
+  dmcEnabled = false;                         // Bit 4 of the last $4015 write
+  dmcBanks = [];                              // Which banks the DMC's copy of cartridge memory was taken from
 
   // NES components
   cpu;
@@ -131,12 +133,11 @@ export class Bus {
       this.ppu.writeRegister(address & 0x0007, data);          // bitwise AND operation to mask the bottom 3 bits, which is the equivalent of addr % 8.
     } else if ((address >= 0x4000 && address <= 0x4013) || address === 0x4015) {
       const write = {address: address, data: data};
-      if (address === 0x4012) {
-        this.dmcSampleAddress = data;
-      } else if (address === 0x4013) {
-        this.dmcSampleLength = data;
-      } else if (address === 0x4015 && (data & 0x10)) {
-        write.sample = this.readDMCSample();
+      if (address === 0x4015) {
+        this.dmcEnabled = (data & 0x10) !== 0;
+        if (this.dmcEnabled) {
+          write.pages = this.changedDMCPages();
+        }
       }
       this.writes.push(write);      // Postpone write to the APU
     } else if (address === 0x4014) {
@@ -152,21 +153,33 @@ export class Bus {
       this.frameCounter.write(data, this.systemClock.isTimeToReadBus());
     } else if (address >= 0x6000) {
       this.cartridge.writeByCPU(address, data);
+      if (this.dmcEnabled) {      // The write may have switched banks under a sample that is playing
+        const pages = this.changedDMCPages();
+        if (pages.length > 0) {
+          this.writes.push({address: 0x5001, pages: pages});
+        }
+      }
     }
   }
 
   /**
-   *  The DMC runs in the audio thread, which cannot read cartridge memory. Its sample is therefore read here, from the
-   *  banks that are switched in when the game starts it, and sent along with the write that starts it.
+   *  The DMC runs in the audio thread, which cannot read cartridge memory, so it keeps a copy. This returns the 8 KB
+   *  pages that have been switched since they were last sent. Samples start in $C000-$FFFF and can wrap to $8000.
    */
-  readDMCSample() {
-    const start = 0xC000 + this.dmcSampleAddress * 64;
-    const sample = new Uint8Array(this.dmcSampleLength * 16 + 1);
-    for (let i = 0; i < sample.length; i++) {
-      const address = start + i;
-      sample[i] = this.read(address > 0xFFFF ? address - 0x8000 : address);    // Wraps from $FFFF to $8000
-    }
-    return sample;
+  changedDMCPages() {
+    const pages = [];
+    DMC_PAGES.forEach((address, i) => {
+      const bank = this.cartridge.getMapper().mapReadByCPU(address);     // Where in the program ROM the page comes from
+      if (bank !== this.dmcBanks[i]) {
+        this.dmcBanks[i] = bank;
+        const bytes = new Uint8Array(0x2000);
+        for (let offset = 0; offset < bytes.length; offset++) {
+          bytes[offset] = this.read(address + offset);
+        }
+        pages.push({address, bytes});
+      }
+    });
+    return pages;
   }
 
   reset() {
@@ -175,7 +188,8 @@ export class Bus {
     this.ppu.reset();
     this.dma.reset();
     this.frameCounter.reset();
-    this.dmcSampleAddress = this.dmcSampleLength = 0;
+    this.dmcEnabled = false;
+    this.dmcBanks = [];
     for (let i = 0; i < this.controllers.length; i++) {
       this.controllers[i].reset();
     }
