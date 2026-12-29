@@ -3,6 +3,7 @@
  * read from, so the part of the frame counter that the CPU can observe is timed here, next to the CPU.
  */
 export class FrameCounter {
+  HALF_FRAME = 14913;         // CPU cycles
   PERIOD_4_STEP = 29830;      // CPU cycles
   PERIOD_5_STEP = 37282;
 
@@ -11,6 +12,7 @@ export class FrameCounter {
   inhibit = false;
   irq = false;                // The interrupt flag, which holds the IRQ line until it is cleared
   resetDelay = 0;             // Counts down to the restart that follows a $4017 write
+  halfFrame = false;          // True during the cycles that clock the length counters
 
   /**
    * To be called once every CPU cycle.
@@ -18,15 +20,18 @@ export class FrameCounter {
   clock() {
     if (this.resetDelay > 0 && --this.resetDelay === 0) {
       this.counter = 0;
+      this.halfFrame = this.fiveStep;       // Selecting the 5-step sequence also clocks the length counters
       return;
     }
 
     this.counter++;
+    const period = this.fiveStep ? this.PERIOD_5_STEP : this.PERIOD_4_STEP;
+    this.halfFrame = this.counter === this.HALF_FRAME || this.counter === period - 1;
     if (!this.fiveStep && !this.inhibit && this.counter >= this.PERIOD_4_STEP - 2) {
       this.irq = true;        // Set on three cycles in a row at the end of the sequence
     }
 
-    if (this.counter >= (this.fiveStep ? this.PERIOD_5_STEP : this.PERIOD_4_STEP)) {
+    if (this.counter >= period) {
       this.counter = 0;
     }
   }
@@ -56,5 +61,6 @@ export class FrameCounter {
     this.counter = 0;
     this.fiveStep = this.inhibit = this.irq = false;
     this.resetDelay = 0;
+    this.halfFrame = false;
   }
 }

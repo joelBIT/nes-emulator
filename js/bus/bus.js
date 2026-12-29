@@ -3,6 +3,7 @@ import { cpu } from '../cpu/cpu.js';
 import { DMA } from './dma.js';
 import { SystemClock } from "./systemClock.js";
 import { FrameCounter } from "../apu/frameCounter.js";
+import { ApuStatus } from "../apu/apuStatus.js";
 
 const DMC_PAGES = [0x8000, 0xC000, 0xE000];     // The parts of cartridge memory the DMC can reach
 
@@ -19,6 +20,7 @@ export class Bus {
   dma = new DMA();
   systemClock = new SystemClock();
   frameCounter = new FrameCounter();
+  apuStatus = new ApuStatus();
   dmcEnabled = false;                         // Bit 4 of the last $4015 write
   dmcBanks = [];                              // Which banks the DMC's copy of cartridge memory was taken from
 
@@ -72,6 +74,7 @@ export class Bus {
 
     if (this.systemClock.isTimeToClockCPU()) {
       this.frameCounter.clock();      // Keeps running while DMA halts the CPU
+      this.apuStatus.clock(this.frameCounter.halfFrame);
       if (this.dma.isTransfer()) {
         if (this.dma.isDummy()) {
           if (this.systemClock.isTimeToAllowDMA()) {
@@ -89,8 +92,8 @@ export class Bus {
           }
         }
       } else {
-        // The mapper and frame counter hold the IRQ line until acknowledged. The CPU polls it during each instruction.
-        cpu.setIRQLine(this.cartridge.irqState() || this.frameCounter.irq);
+        // The mapper, frame counter and DMC hold the IRQ line until acknowledged. The CPU polls it during each instruction.
+        cpu.setIRQLine(this.cartridge.irqState() || this.frameCounter.irq || this.apuStatus.irq);
         cpu.clock();
       }
     }
@@ -108,7 +111,7 @@ export class Bus {
     } else if (address >= 0x2000 && address <= 0x3FFF) {
       return this.ppu.readRegister(address & 0x0007);          // PPU Address range, mirrored every 8
     } else if (address === 0x4015) {
-      return this.frameCounter.readStatus();
+      return this.apuStatus.readStatus() | this.frameCounter.readStatus();
     } else if (address === 0x4016) {
       const data = (this.controllerState[this.CONTROLLER_1] & 0x80) >> 7;
       this.controllerState[this.CONTROLLER_1] <<= 1;      // Read out the MSB of the controller status word
@@ -132,6 +135,7 @@ export class Bus {
     } else if (address >= 0x2000 && address <= 0x3FFF) {    // PPU Address range. The PPU only has 8 primary registers and these are repeated throughout this range.
       this.ppu.writeRegister(address & 0x0007, data);          // bitwise AND operation to mask the bottom 3 bits, which is the equivalent of addr % 8.
     } else if ((address >= 0x4000 && address <= 0x4013) || address === 0x4015) {
+      this.apuStatus.write(address, data);
       const write = {address: address, data: data};
       if (address === 0x4015) {
         this.dmcEnabled = (data & 0x10) !== 0;
@@ -188,6 +192,7 @@ export class Bus {
     this.ppu.reset();
     this.dma.reset();
     this.frameCounter.reset();
+    this.apuStatus.reset();
     this.dmcEnabled = false;
     this.dmcBanks = [];
     for (let i = 0; i < this.controllers.length; i++) {
