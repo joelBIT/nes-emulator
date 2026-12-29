@@ -1,6 +1,42 @@
 import { APU } from './apu/apu.js';
 
 /**
+ * First-order high-pass filter. Removes the constant part of the signal, such as the level the DMC is left holding.
+ */
+class HighPassFilter {
+  previousInput = 0.0;
+  previousOutput = 0.0;
+
+  constructor(cutoff) {
+    const rc = 1.0 / (2.0 * Math.PI * cutoff);
+    this.factor = rc / (rc + 1.0 / sampleRate);
+  }
+
+  apply(input) {
+    this.previousOutput = this.factor * (this.previousOutput + input - this.previousInput);
+    this.previousInput = input;
+    return this.previousOutput;
+  }
+}
+
+/**
+ * First-order low-pass filter. Softens the highest frequencies.
+ */
+class LowPassFilter {
+  previousOutput = 0.0;
+
+  constructor(cutoff) {
+    const rc = 1.0 / (2.0 * Math.PI * cutoff);
+    this.factor = (1.0 / sampleRate) / (rc + 1.0 / sampleRate);
+  }
+
+  apply(input) {
+    this.previousOutput += this.factor * (input - this.previousOutput);
+    return this.previousOutput;
+  }
+}
+
+/**
  * Does the actual audio processing in a Web Audio rendering thread.
  *
  * It lives in the AudioWorkletGlobalScope and runs on the Web Audio rendering thread.
@@ -10,6 +46,7 @@ export class NesApuProcessor extends AudioWorkletProcessor {
   audioSamples = [];
   apu = new APU();
   SOUND_VOLUME = 15;      // increase sound volume by a factor of 15
+  filters = [new HighPassFilter(90), new HighPassFilter(440), new LowPassFilter(14000)];    // As in the NES
 
   /**
    * The sound system runs at the audio context's sample rate (often 44.1 or 48 kHz) and the NES clock is running in MHz, therefore a number of
@@ -39,7 +76,8 @@ export class NesApuProcessor extends AudioWorkletProcessor {
       this.audioTime += this.audioTimePerNesClock;
       if (this.audioTime >= this.audioTimePerSystemSample) {
         this.audioTime -= this.audioTimePerSystemSample;
-        this.audioSamples.push(this.SOUND_VOLUME * this.apu.mixedOutputSample());
+        const sample = this.filters.reduce((value, filter) => filter.apply(value), this.apu.mixedOutputSample());
+        this.audioSamples.push(this.SOUND_VOLUME * sample);
       }
     }
 

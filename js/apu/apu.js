@@ -126,9 +126,6 @@ export class APU {
       if (!this.noiseChannel.isEnabled()) {
         this.noiseOutput = 0.0;
       }
-      if (!this.deltaModulationChannel.isEnabled()) {
-        this.dmcOutput = 0.0;
-      }
     }
 
     this.squareChannel1.trackSweeper();

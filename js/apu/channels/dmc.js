@@ -23,7 +23,7 @@ export class DeltaModulationChannel {
   interrupt = false;
   enabled = false;
   loop = false;
-  silent = false;
+  silent = true;      // Nothing to play until the first byte has been loaded
   rate = 0;     // corresponds to CPU cycles
   index = 0;    // index to the rateTable
   output = 0.0;
@@ -31,6 +31,7 @@ export class DeltaModulationChannel {
   sampleAddress = new Uint16Array(1);
   bytesRemaining = new Uint16Array(1);   // // bytes remaining in the sample
   sampleBuffer = new Uint8Array(1);
+  sampleBufferEmpty = true;     // Kept apart from the data, since 0x00 is a valid sample byte
   LEVEL_CONVERSION = 10;      // Convert output level before it is used in the mixer
 
   memory = new Uint8Array(0x8000);      // Copy of the CPU's $8000 - $FFFF
@@ -123,11 +124,13 @@ export class DeltaModulationChannel {
     this.nextSampleAddress[0] = this.sampleAddress[0];
   }
 
+  /**
+   * Runs also when the channel is disabled. Disabling stops further bytes from being read, but what is already
+   * buffered is played out and the output level is then held.
+   */
   clock() {
-    if (this.enabled) {
-      this.clockMemoryReader();
-      this.clockOutputUnit();
-    }
+    this.clockMemoryReader();
+    this.clockOutputUnit();
   }
 
   /**
@@ -148,8 +151,9 @@ export class DeltaModulationChannel {
    *   cleared.
    */
   clockMemoryReader() {
-    if (this.sampleBuffer[0] === 0 && this.bytesRemaining[0] !== 0) {
+    if (this.sampleBufferEmpty && this.bytesRemaining[0] !== 0) {
       this.sampleBuffer[0] = this.memory[this.nextSampleAddress[0] - 0x8000];
+      this.sampleBufferEmpty = false;
       if (this.nextSampleAddress[0] === 0xFFFF) {
         this.nextSampleAddress[0] = 0x8000;
       } else {
@@ -168,7 +172,7 @@ export class DeltaModulationChannel {
 
   /**
    * The following happens:
-   * - If the 'silent' flag is set, the output level changes based on bit 0 of the shift register.
+   * - If the 'silent' flag is clear, the output level changes based on bit 0 of the shift register.
    * - If the bit is 1, add 2; otherwise, subtract 2. But if adding or subtracting 2 would cause the output level to
    *   leave the 0-127 range, leave the output level unchanged. This means subtract 2 only if the current level is at
    *   least 2, or add 2 only if the current level is at most 125.
@@ -188,8 +192,6 @@ export class DeltaModulationChannel {
         } else if (bit0 === 1 && this.output <= 125) {
           this.output += 2;
         }
-      } else {
-        this.output = 0.0;
       }
       this.shiftRegister[0] >>= 1;
       if (this.bitsRemaining > 0) {
@@ -198,15 +200,15 @@ export class DeltaModulationChannel {
 
       // When an output cycle ends, a new cycle is started as follows:
       // The bits-remaining counter is loaded with 8.
-      // If the sample buffer is empty, then the 'silent' flag is cleared; otherwise, the 'silent' flag is set and the sampleBuffer is emptied into the shiftRegister.
+      // If the sample buffer is empty, then the 'silent' flag is set; otherwise, the 'silent' flag is cleared and the sampleBuffer is emptied into the shiftRegister.
       if (this.bitsRemaining === 0) {
         this.bitsRemaining = 8;
-        if (this.sampleBuffer[0] === 0x00) {
+        if (this.sampleBufferEmpty) {
           this.silent = true;
         } else {
           this.silent = false;
           this.shiftRegister[0] = this.sampleBuffer[0];
-          this.sampleBuffer[0] = 0x00;
+          this.sampleBufferEmpty = true;
         }
       }
     }
@@ -217,13 +219,14 @@ export class DeltaModulationChannel {
     this.interrupt = false;
     this.enabled = false;
     this.loop = false;
-    this.silent = false;
+    this.silent = true;
     this.rate = 0;
     this.index = 0;
     this.output = 0.0;
     this.sampleLength[0] = 0x0000;
     this.bytesRemaining[0] = 0x0000;
     this.sampleBuffer[0] = 0x00;
+    this.sampleBufferEmpty = true;
     this.memory.fill(0);
     this.sampleAddress[0] = this.nextSampleAddress[0] = 0xC000;
     this.shiftRegister[0] = 0x00;
