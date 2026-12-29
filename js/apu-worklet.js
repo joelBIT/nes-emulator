@@ -12,12 +12,12 @@ export class NesApuProcessor extends AudioWorkletProcessor {
   SOUND_VOLUME = 15;      // increase sound volume by a factor of 15
 
   /**
-   * The sound system will be running at approximately 44kHz and the NES clock is running in MHz, therefore a number of
+   * The sound system runs at the audio context's sample rate (often 44.1 or 48 kHz) and the NES clock is running in MHz, therefore a number of
    * NES clocks must be executed to be equivalent to 1 sound sample duration. This method informs the APU about the
    * temporal properties of the surrounding emulation system.
    */
   audioTime = 0.0;                              // Accumulates elapsed audio time in between system samples
-  audioTimePerSystemSample = 1.0 / 44100;       // The real-time duration between samples required by the sound hardware
+  audioTimePerSystemSample = 1.0 / sampleRate;  // Time between samples. sampleRate is the audio context's rate, often 48000
   audioTimePerNesClock = 1.0 / 5369318.0;       // The real-time duration that elapses during a real-time NES clock. This will be a constant describing how much artificial real-time passes per NES clock.
 
   constructor() {
