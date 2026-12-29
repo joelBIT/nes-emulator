@@ -68,6 +68,7 @@ export class NoiseChannel {
 
   setHalt(halt) {
     this.halted = halt;
+    this.lengthCounter.setHalt(halt);      // The same bit also stops the length counter
   }
 
   setTonal(tonal) {

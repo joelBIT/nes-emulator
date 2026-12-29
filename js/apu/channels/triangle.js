@@ -73,6 +73,7 @@ export class TriangleChannel {
 
   setHalt(halt) {
     this.halted = halt;
+    this.lengthCounter.setHalt(halt);      // The same bit also stops the length counter
   }
 
   setReloadLinear() {
