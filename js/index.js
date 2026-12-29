@@ -279,10 +279,11 @@ async function getRom() {
     const url = `https://tnkcekyijuynctkddkwy.supabase.co/storage/v1/object/public/roms//${gameId}.nes?download`;
     try {
       const response = await fetch(url);
-      const buffer = new Uint8Array(60000000);
-      const reader = response.body.getReader({ mode: "byob" });
-      const finished = await reader.read(buffer);
-      worker.postMessage({event: 'readFile', data: finished.value});
+      if (!response.ok) {
+        throw new Error(`Could not download the game (HTTP ${response.status})`);
+      }
+      const rom = new Uint8Array(await response.arrayBuffer());     // Waits for the whole file
+      worker.postMessage({event: 'readFile', data: rom});
       startButton.classList.remove('hidden');
     } catch (error) {
       console.log(error);
