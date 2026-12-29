@@ -69,7 +69,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 
 <br><br>
 
-<b>:video_game: Mappers</b>
+🔌<b>Mappers</b>
 - NTSC NES MMC3 IRQ Counter tests passes
   - 1.Clocking.nes :heavy_check_mark:
   - 2.Details.nes :heavy_check_mark:
@@ -79,7 +79,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
   
 <br><br>
 
-🔌 <b>Cartridge</b>
+ <b><img width="20" height="20" alt="image" src="https://github.com/user-attachments/assets/f84d151a-cfbc-4422-9f61-72a9ea307bdb" />Cartridge</b>
   - Most of the available NES games can be played on this emulator
   - Implemented mappers are:
       - Mapper 0: NROM
