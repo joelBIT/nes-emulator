@@ -94,7 +94,7 @@ export class NoiseChannel {
 
   getOutput() {
     if (this.lengthCounter.getCounter() > 0) {
-      this.output = this.sequencer.getOutput() * (this.envelope.getOutput() / 16.0);
+      this.output = this.sequencer.getOutput() * this.envelope.getOutput();     // 0 - 15
     } else {
       this.output = 0.0;
     }

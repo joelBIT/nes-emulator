@@ -45,7 +45,7 @@ class LowPassFilter {
 export class NesApuProcessor extends AudioWorkletProcessor {
   audioSamples = [];
   apu = new APU();
-  SOUND_VOLUME = 15;      // increase sound volume by a factor of 15
+  SOUND_VOLUME = 1.5;     // increase sound volume by a factor of 1.5
   filters = [new HighPassFilter(90), new HighPassFilter(440), new LowPassFilter(14000)];    // As in the NES
 
   /**

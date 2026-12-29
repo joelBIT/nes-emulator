@@ -165,10 +165,11 @@ export class SquareChannel {
 
     if (this.lengthCounter.getCounter() > 0 && this.sequencer.getReloadValue() >= 8 && !this.sweeper.isMuted() && this.envelope.getOutput() > 0) {
       this.output += (sample - this.output) * 0.5;
-    } else {
-      this.output = 0.0;
+      // The wave is inverted, centred on zero and volume/8 high. The mixer expects 0 - volume
+      return this.envelope.getOutput() * this.dutyCycle - this.output * 8.0;
     }
-    return this.output;
+    this.output = 0.0;
+    return 0.0;
   }
 
   reset() {

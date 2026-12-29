@@ -36,10 +36,18 @@ export class APU {
   deltaModulationChannel = new DeltaModulationChannel();
 
   /**
-   * All output samples from the channels get mixed together.
+   * All output samples from the channels get mixed together. As in the NES, the mixing is not linear: the two square
+   * channels share one output, and the triangle, noise and DMC share another, where a high DMC level makes the triangle
+   * and noise quieter. The channel outputs are levels of 0 - 15, and 0 - 127 for the DMC.
    */
   mixedOutputSample() {
-    return 0.00752 * (this.square1Output + this.square2Output) + 0.00494 * this.noiseOutput + 0.00851 * this.triangleOutput + 0.00335 * this.dmcOutput;
+    const square = this.square1Output + this.square2Output;
+    const squareOut = square === 0 ? 0 : 95.88 / (8128 / square + 100);
+
+    const tnd = this.triangleOutput / 8227 + this.noiseOutput / 12241 + this.dmcOutput / 22638;
+    const tndOut = tnd === 0 ? 0 : 159.79 / (1 / tnd + 100);
+
+    return squareOut + tndOut;
   }
 
   /**
@@ -119,9 +127,6 @@ export class APU {
       }
       if (!this.squareChannel2.isEnabled()) {
         this.square2Output = 0.0;
-      }
-      if (!this.triangleChannel.isEnabled()) {
-        this.triangleOutput = 0.0;
       }
       if (!this.noiseChannel.isEnabled()) {
         this.noiseOutput = 0.0;

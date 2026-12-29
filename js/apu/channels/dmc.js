@@ -32,7 +32,6 @@ export class DeltaModulationChannel {
   bytesRemaining = new Uint16Array(1);   // // bytes remaining in the sample
   sampleBuffer = new Uint8Array(1);
   sampleBufferEmpty = true;     // Kept apart from the data, since 0x00 is a valid sample byte
-  LEVEL_CONVERSION = 10;      // Convert output level before it is used in the mixer
 
   memory = new Uint8Array(0x8000);      // Copy of the CPU's $8000 - $FFFF
   nextSampleAddress = new Uint16Array(1);
@@ -97,7 +96,7 @@ export class DeltaModulationChannel {
   }
 
   getOutput() {
-    return this.output !== 0 ? this.output/this.LEVEL_CONVERSION : this.output;
+    return this.output;     // 0 - 127
   }
 
   isEnabled() {

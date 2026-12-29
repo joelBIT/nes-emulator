@@ -29,7 +29,6 @@ export class TriangleChannel {
   index = 0;
   sequencer = new Sequencer();
   linearCounterReloadValue = new Uint8Array(1);
-  REDUCE_VOLUME_BY_FACTOR = 12;     // Avoids that the Triangle Channel sounds much louder than the other channels.
 
   setSequence() {
     this.sequencer.setSequence();
@@ -100,10 +99,10 @@ export class TriangleChannel {
       this.sequencer.decrementTimer();
       if (this.sequencer.getTimer() === 0xFFFF || this.sequencer.getTimer() === 0xFFFE) {
         this.sequencer.reloadTimer();
-        this.sequencer.setOutput(this.sequenceTable[this.index++]/this.REDUCE_VOLUME_BY_FACTOR);
+        this.sequencer.setOutput(this.sequenceTable[this.index++]);      // 0 - 15, as the mixer expects
         if (this.sequencer.getReloadValue() < 2) {
           // ultrasonic
-          this.sequencer.setOutput(7.5/this.REDUCE_VOLUME_BY_FACTOR);
+          this.sequencer.setOutput(7.5);      // Stored as 7, the output is a byte
         }
         this.index &= 0x1F;
       }
