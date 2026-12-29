@@ -58,24 +58,23 @@ self.onmessage = function(message) {
       break;
     case 'readFile':
       const rom = new Uint8Array(message.data.data);
-      cancelAnimationFrame(animationFrameID);
-      postMessage({address: 0x5000, data: 'reset'});      // Reset the APU
+      let cartridge;
       try {
-        bus.insertCartridge(new Cartridge(rom));
+        cartridge = new Cartridge(rom);
       } catch (e) {
-        if (e === 'Not an iNES Rom') {
-          alert('Not an INES file');
-        }
+        // A worker has no alert(), so the page shows the message. Any game already running carries on.
+        postMessage({event: 'error', message: `Could not load the game: ${e.message ?? e}`});
         return;
       }
+      cancelAnimationFrame(animationFrameID);
+      postMessage({address: 0x5000, data: 'reset'});      // Reset the APU
+      bus.insertCartridge(cartridge);
 
       if (!bus.hasController()) {
         bus.addController(controller1);
         bus.addController(controller2);
       }
       bus.reset();
-      postMessage({address: 0x5001, data: bus.collectAllSamples()});      // Send all DMC samples to the DMC in the APU
-
       lastTime = undefined;       // Start timing afresh for the new game
       owed = 0;
       animationFrameID = requestAnimationFrame(tick);

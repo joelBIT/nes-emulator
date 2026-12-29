@@ -131,6 +131,10 @@ export class Cartridge {
     return this.mapper.irqState();
   }
 
+  clearIRQ() {
+    this.mapper.irqClear();
+  }
+
   setProgramROM(cartridge, index) {
     this.programBanks = this.header.getProgramChunks();
     const programMemoryLength = this.programBanks * this.SIXTEEN_KILOBYTES;
@@ -178,6 +182,8 @@ export class Cartridge {
       case 69:
         this.mapper = new MapperSixtyNine(this.programBanks, this.characterBanks);
         break;
+      default:
+        throw `Mapper ${this.header.getMapperID()} is not supported`;
     }
   }
 

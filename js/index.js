@@ -29,10 +29,19 @@ window.onload = () => {
     nesWorkletNode.connect(audioContext.destination);
     const source = audioContext.createBufferSource();
     source.buffer = audioContext.createBuffer(2, audioContext.sampleRate, audioContext.sampleRate);
-    worker.onmessage = function(message) {
-      nesWorkletNode.port.postMessage(message.data);   // Send address and data to APU
-    };
   }).catch(error => console.log(error));
+};
+
+/**
+ * Messages from the emulator are either errors to show the player or writes to pass on to the APU. The handler is set
+ * up straight away, so that an error is not missed while the audio is still loading.
+ */
+worker.onmessage = function(message) {
+  if (message.data.event === 'error') {
+    alert(message.data.message);
+    return;
+  }
+  nesWorkletNode?.port?.postMessage(message.data);   // Send address and data to APU
 };
 
 /**

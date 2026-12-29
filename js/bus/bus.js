@@ -17,6 +17,8 @@ export class Bus {
   dma = new DMA();
   systemClock = new SystemClock();
   frameCounter = new FrameCounter();
+  dmcSampleAddress = 0;                       // Last values written to $4012 and $4013
+  dmcSampleLength = 0;
 
   // NES components
   cpu;
@@ -128,7 +130,15 @@ export class Bus {
     } else if (address >= 0x2000 && address <= 0x3FFF) {    // PPU Address range. The PPU only has 8 primary registers and these are repeated throughout this range.
       this.ppu.writeRegister(address & 0x0007, data);          // bitwise AND operation to mask the bottom 3 bits, which is the equivalent of addr % 8.
     } else if ((address >= 0x4000 && address <= 0x4013) || address === 0x4015) {
-      this.writes.push({address: address, data: data});     // Postpone write to the APU
+      const write = {address: address, data: data};
+      if (address === 0x4012) {
+        this.dmcSampleAddress = data;
+      } else if (address === 0x4013) {
+        this.dmcSampleLength = data;
+      } else if (address === 0x4015 && (data & 0x10)) {
+        write.sample = this.readDMCSample();
+      }
+      this.writes.push(write);      // Postpone write to the APU
     } else if (address === 0x4014) {
       this.dma.enableTransfer(data);
     } else if (address === 0x4016) {
@@ -146,18 +156,17 @@ export class Bus {
   }
 
   /**
-   *  Collect all DMC samples from memory locations $C000 - $FFFF at the startup of a game.
+   *  The DMC runs in the audio thread, which cannot read cartridge memory. Its sample is therefore read here, from the
+   *  banks that are switched in when the game starts it, and sent along with the write that starts it.
    */
-  collectAllSamples() {
-    const samples = [];
-    const sampleAddress = new Uint16Array(1);
-    sampleAddress[0] = 0xC000;
-    while (sampleAddress[0] < 0xFFFF) {
-      samples.push(this.read(sampleAddress[0]));
-      sampleAddress[0]++;
+  readDMCSample() {
+    const start = 0xC000 + this.dmcSampleAddress * 64;
+    const sample = new Uint8Array(this.dmcSampleLength * 16 + 1);
+    for (let i = 0; i < sample.length; i++) {
+      const address = start + i;
+      sample[i] = this.read(address > 0xFFFF ? address - 0x8000 : address);    // Wraps from $FFFF to $8000
     }
-
-    return samples;
+    return sample;
   }
 
   reset() {
@@ -166,6 +175,7 @@ export class Bus {
     this.ppu.reset();
     this.dma.reset();
     this.frameCounter.reset();
+    this.dmcSampleAddress = this.dmcSampleLength = 0;
     for (let i = 0; i < this.controllers.length; i++) {
       this.controllers[i].reset();
     }
