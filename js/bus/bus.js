@@ -53,6 +53,11 @@ export class Bus {
       cpu.invokeNMI();
     }
 
+    if (this.ppu.nmiCancelled) {
+      this.ppu.nmiCancelled = false;
+      cpu.cancelNMI();
+    }
+
     // Some mappers count CPU cycles to time their IRQ. The mapper divides these PPU ticks by 3, also during DMA.
     const mapper = this.cartridge.getMapper();
     if (mapper.hasCycleCounter()) {
@@ -77,10 +82,8 @@ export class Bus {
           }
         }
       } else {
-        // The mapper holds the IRQ line until the game acknowledges it. The CPU takes it between instructions.
-        if (this.cartridge.irqState() && cpu.isReadyForIRQ()) {
-          cpu.irq();
-        }
+        // The mapper holds the IRQ line until the game acknowledges it. The CPU polls it during each instruction.
+        cpu.setIRQLine(this.cartridge.irqState());
         cpu.clock();
       }
     }

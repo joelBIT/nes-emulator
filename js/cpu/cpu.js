@@ -12,6 +12,9 @@ import { StatusRegister } from "./registers/statusRegister.js";
 /**
  * 16-bit Address Space and 8-bit Data Space. The CPU communicates with a Bus.
  */
+// Operations that take an extra cycle when indexed addressing crosses a page (writes always take the longer time)
+const PAGE_CROSS_OPERATIONS = new Set(['ADC', 'AND', 'CMP', 'EOR', 'LAX', 'LDA', 'LDX', 'LDY', 'NOP', 'ORA', 'SBC']);
+
 class CPU {
   instructions = new Map();
   accumulator = new Accumulator();
@@ -34,7 +37,10 @@ class CPU {
   cycles = 0;
 
   interruptNMI = false;     // Is set to true when the PPU invokes the NMI on scanline 241 and dot 1.
-  processingNMI = false;    // True when NMI is being processed
+  irqLine = false;          // Level of the IRQ line, held by the mapper until the game acknowledges it
+  nmiSampled = false;       // Interrupts noticed by the last poll, taken before the next instruction
+  irqSampled = false;
+  instruction = null;       // Fetched instruction that has not yet been executed
 
   constructor() {
     this.createInstructions();
@@ -48,11 +54,12 @@ class CPU {
     this.interruptNMI = true;
   }
 
-  /**
-   *  True between instructions when no NMI is waiting, since NMI goes first. irq() itself checks the I flag.
-   */
-  isReadyForIRQ() {
-    return this.cycles === 0 && !this.interruptNMI;
+  cancelNMI() {
+    this.interruptNMI = this.nmiSampled = false;
+  }
+
+  setIRQLine(level) {
+    this.irqLine = level;
   }
 
   /**
@@ -66,36 +73,75 @@ class CPU {
   }
 
   /**
-   * One invocation of this method fetches and executes an instruction.
+   * One invocation of this method is one CPU cycle. An instruction is fetched on its first cycle and executed on its
+   * last one, which is when a real 6502 reads or writes the data. The PPU and mapper have then moved on as far as they
+   * should before the access happens.
    */
   clock() {
-    if (this.cycles === 0 && this.interruptNMI) {
-      this.nmi();
-      this.processingNMI = true;
-    } else if (this.cycles > 0 && this.processingNMI) {
-      this.cycles--;
-      if (this.cycles === 0) {
+    if (this.cycles === 0) {
+      if (this.nmiSampled) {
+        this.nmiSampled = false;
+        this.irqSampled = false;
         this.interruptNMI = false;
-        this.processingNMI = false;
+        this.nmi();
+      } else if (this.irqSampled) {
+        this.irqSampled = false;
+        this.irq();
+      } else {
+        this.operationCode.set(this.read(this.programCounter.get()));
+        this.programCounter.increment();
+        this.instruction = this.instructions.get(this.operationCode.get());
+        this.cycles = this.instruction.cycles + this.pageCrossCycles();
       }
-      return;
-    } else if (this.cycles === 0) {
-      this.operationCode.set(this.read(this.programCounter.get()));
-      this.statusRegister.setFlag(Flags.U);
-      this.programCounter.increment();
-
-      const instruction = this.instructions.get(this.operationCode.get());
-      this.cycles = instruction.cycles;
-
-      const additionalCycle1 = instruction.addressMode.operation();
-
-      const additionalCycle2 = instruction.operation();
-
-      this.cycles += (additionalCycle1 & additionalCycle2);
-      this.statusRegister.setFlag(Flags.U);
     }
 
     this.cycles--;
+
+    // Interrupts are polled on the second to last cycle. The instruction has not executed yet at that point, so CLI,
+    // SEI and PLP take effect one instruction late, as on real hardware.
+    if (this.cycles === 1 && this.instruction) {
+      this.pollInterrupts();
+    }
+
+    if (this.cycles === 0 && this.instruction) {
+      const instruction = this.instruction;
+      this.instruction = null;
+
+      this.statusRegister.setFlag(Flags.U);
+      instruction.addressMode.operation();
+      instruction.operation();      // A taken branch adds cycles here
+      this.statusRegister.setFlag(Flags.U);
+
+      if (instruction.name === 'RTI') {
+        this.pollInterrupts();      // RTI restores the I flag early enough to affect its own poll
+      }
+    }
+  }
+
+  pollInterrupts() {
+    this.nmiSampled = this.interruptNMI;
+    this.irqSampled = this.irqLine && this.statusRegister.getFlag(Flags.I) === 0;
+  }
+
+  /**
+   *  Read instructions with indexed addressing take one more cycle when the index crosses a page. This has to be known
+   *  before the instruction executes. Only the operand bytes and zero page are read, which has no side effects.
+   */
+  pageCrossCycles() {
+    const mode = this.instruction.addressMode.name.slice(-3);    // Names of bound functions start with "bound "
+    if (!PAGE_CROSS_OPERATIONS.has(this.instruction.name)) {
+      return 0;
+    }
+
+    const operand = this.read(this.programCounter.get());
+    if (mode === 'ABX') {
+      return operand + this.registerX.get() > 0xFF ? 1 : 0;
+    } else if (mode === 'ABY') {
+      return operand + this.registerY.get() > 0xFF ? 1 : 0;
+    } else if (mode === 'IZY') {
+      return this.read(operand) + this.registerY.get() > 0xFF ? 1 : 0;
+    }
+    return 0;
   }
 
   createInstructions() {
@@ -320,30 +366,30 @@ class CPU {
     this.relativeAddress.set(0x0000);
 
     this.cycles = 8;
+    this.instruction = null;
+    this.irqLine = this.interruptNMI = this.nmiSampled = this.irqSampled = false;
   }
 
   /**
    *  Interrupt request signal - interrupts are enabled when flag I is set to 0 in the Status Register.
-   *  These maskable interrupts are generated by certain memory mappers.
+   *  These maskable interrupts are generated by certain memory mappers. The I flag was already checked when the line was polled.
    */
   irq() {
-    if (this.statusRegister.getFlag(Flags.I) === 0) {
-      this.write(0x0100 + this.stackPointer.get(), (this.programCounter.get() >> 8) & 0x00FF);
-      this.stackPointer.decrement();
-      this.write(0x0100 + this.stackPointer.get(), this.programCounter.get() & 0x00FF);
-      this.stackPointer.decrement();
+    this.write(0x0100 + this.stackPointer.get(), (this.programCounter.get() >> 8) & 0x00FF);
+    this.stackPointer.decrement();
+    this.write(0x0100 + this.stackPointer.get(), this.programCounter.get() & 0x00FF);
+    this.stackPointer.decrement();
 
-      this.statusRegister.clearFlag(Flags.B);
-      this.statusRegister.setFlag(Flags.U);
-      this.write(0x0100 + this.stackPointer.get(), this.statusRegister.get());
-      this.statusRegister.setFlag(Flags.I);
-      this.stackPointer.decrement();
+    this.statusRegister.clearFlag(Flags.B);
+    this.statusRegister.setFlag(Flags.U);
+    this.write(0x0100 + this.stackPointer.get(), this.statusRegister.get());
+    this.statusRegister.setFlag(Flags.I);
+    this.stackPointer.decrement();
 
-      this.absoluteAddress.set(0xFFFE);
-      this.programCounter.set((this.read(0xFFFF) << 8) | this.read(0xFFFE));
+    this.absoluteAddress.set(0xFFFE);
+    this.programCounter.set((this.read(0xFFFF) << 8) | this.read(0xFFFE));
 
-      this.cycles = 7;
-    }
+    this.cycles = 7;
   }
 
   /**

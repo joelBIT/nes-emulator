@@ -37,7 +37,8 @@ class PPU {
 
   oddFrame = false;
   nmi = false;
-  nmiSuppressed = false;     // Set by a $2002 read at the start of vblank, skips that frame's NMI only
+  nmiCancelled = false;      // Set by a $2002 read just after vblank starts, withdraws that frame's NMI only
+  vblankSuppressed = false;  // Set by a $2002 read just before vblank starts, so the flag is never set that frame
   scanline = 0;     // Represent which row of the screen, a scanline is 1 pixel high
   cycle = 0;        // Represent current column of the screen
   frameComplete = false;
@@ -158,7 +159,7 @@ class PPU {
               ************************
        */
         
-      if (this.scanline <= 0 && this.cycle === 1) {
+      if (this.scanline <= 0 && this.cycle === 0) {
         this.statusRegister.reset();
         this.foreground.clearShifters();
       }
@@ -232,15 +233,16 @@ class PPU {
       }
     }   // End of VISIBLE SCAN LINES ((-1) 0 to 239)
 
-    if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle === 15) {
-      if (this.controlRegister.isNmiEnabled() && !this.nmiSuppressed) {
-        this.nmi = true;                                // The PPU must inform the CPU about the nmi(), and this can be done in the bus
-      }
-      this.nmiSuppressed = false;
+    // The CPU is clocked after the PPU here, so vblank is raised slightly before dot 1 to line up with real hardware
+    if (this.scanline === this.POST_RENDER_IDLE_LINE && this.cycle === this.END_OF_SCANLINE && this.controlRegister.isNmiEnabled()) {
+      this.nmi = true;                                // The PPU must inform the CPU about the nmi(), and this can be done in the bus
     }
 
-    if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle === 1) {
-      this.statusRegister.setVerticalBlank();
+    if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle === 0) {
+      if (!this.vblankSuppressed) {
+        this.statusRegister.setVerticalBlank();
+      }
+      this.vblankSuppressed = false;
     }
 
     let { pixel, palette } = this.getPrioritizedPixel();
@@ -395,13 +397,14 @@ class PPU {
       case 0x0001: // Mask
         break;
       case 0x0002: // Status
-        if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle < 4 && this.cycle > 0) {    // This is to emulate NMI suppression
-          this.nmiSuppressed = true;
+        if (this.scanline === this.VERTICAL_BLANK_LINE_START) {    // This is to emulate NMI suppression
+          if (this.cycle === 0) {                                  // Dot 0 has not been processed yet
+            this.vblankSuppressed = true;
+            this.nmiCancelled = true;
+          } else if (this.cycle < 3) {
+            this.nmiCancelled = true;
+          }
         }
-
-        // if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle === 2) {    // This is to emulate 
-        //   this.statusRegister.clearVerticalBlank();
-        // }
 
         // The act of reading is changing the state of the device
         const result = (this.statusRegister.getRegister() & 0xE0) | (this.dataBuffer & 0x1F);
@@ -582,7 +585,7 @@ class PPU {
     this.oddFrame = false;
     this.frameComplete = false;
     this.nmi = false;
-    this.nmiSuppressed = false;
+    this.nmiCancelled = this.vblankSuppressed = false;
     this.palettes = new MemoryArea();
     this.nameTables.reset();
   }
