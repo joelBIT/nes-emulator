@@ -56,8 +56,12 @@ export class MapperEightyTwo extends MapperEighty {
     } else if (register <= 9) {
       this.openRAM[register - 7] = data === this.RAM_KEYS[register - 7];
     } else if (register <= 12) {
-      this.programBank[register - 10] = (data >> 2) & 0x0F;
+      this.programBank[register - 10] = this.programBankNumber(data);
     }
+  }
+
+  programBankNumber(data) {
+    return (data >> 2) & 0x0F;
   }
 
   mapReadByPPU(address) {

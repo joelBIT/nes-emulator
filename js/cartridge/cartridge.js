@@ -8,6 +8,7 @@ import { MapperNineteen } from "./mappers/mapper19.js";
 import { MapperThirteen } from "./mappers/mapper13.js";
 import { MapperThirtyThree } from "./mappers/mapper33.js";
 import { MapperFortyEight } from "./mappers/mapper48.js";
+import { MapperFiveHundredFiftyTwo } from "./mappers/mapper552.js";
 import { MapperSixtySix } from "./mappers/mapper66.js";
 import { MapperFour } from "./mappers/mapper4.js";
 import { MapperFive } from "./mappers/mapper5.js";
@@ -343,6 +344,9 @@ export class Cartridge {
         break;
       case 232:
         this.mapper = new MapperTwoHundredThirtyTwo(this.programBanks, this.characterBanks, this.header.getSubmapperID());
+        break;
+      case 552:
+        this.mapper = new MapperFiveHundredFiftyTwo(this.programBanks, this.characterBanks);
         break;
       default:
         throw `Mapper ${this.header.getMapperID()} is not supported`;
