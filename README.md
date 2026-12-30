@@ -102,7 +102,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 
 <br><br>
 
-🔌<b>Mappers & Interrupts</b>
+🔌<b>Interrupts</b>
 - NTSC NES MMC3 IRQ Counter test passes
   - 1.Clocking.nes :heavy_check_mark:
   - 2.Details.nes :heavy_check_mark:
