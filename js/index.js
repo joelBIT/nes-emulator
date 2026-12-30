@@ -257,34 +257,36 @@ saveButton.addEventListener("click", (event) => {
 const keys = document.getElementsByClassName('key');
 for (const key of keys) {
   key.addEventListener('focus', removeInputCharacter);
-  key.addEventListener('focusout', addDefaultValueIfEmpty);
+  key.addEventListener('focusout', restoreBindingIfEmpty);
   key.addEventListener('keydown', setKeyCode);
-  key.addEventListener('keyup', setDefaultValueIfKeyCodeMissing);
+  key.addEventListener('keyup', restoreBindingIfKeyCodeMissing);
 }
 
 /**
- *  Remove the input character in order to prepare the field for the pressed key's code.
+ *  Remove the input character in order to prepare the field for the pressed key's code. The binding is remembered in
+ *  case no key is pressed.
  */
 function removeInputCharacter(event) {
+  event.target.previousBinding = event.target.value;
   event.target.value = '';
 }
 
 /**
- *  If input text field is empty when focus is removed, add the button's default value instead.
+ *  If input text field is empty when focus is removed, put back the binding it had before.
  */
-function addDefaultValueIfEmpty(event) {
+function restoreBindingIfEmpty(event) {
   event.target.classList.remove('missing');
   if (!event.target.value) {
-    event.target.value = event.target.defaultValue;
+    event.target.value = event.target.previousBinding;
   }
 }
 
 /**
- *  Set default value if button has no value.
+ *  Put back the previous binding if the pressed key has no code.
  */
-function setDefaultValueIfKeyCodeMissing(event) {
+function restoreBindingIfKeyCodeMissing(event) {
   if (!event.code) {
-    event.target.value = event.target.defaultValue;
+    event.target.value = event.target.previousBinding;
   }
 }
 
