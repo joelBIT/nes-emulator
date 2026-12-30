@@ -60,6 +60,12 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
   - 08-nmi_off_timing.nes :heavy_check_mark:
   - 09-even_odd_frames.nes :heavy_check_mark:
   - 10-even_odd_timing.nes :heavy_check_mark:
+- ppu_sprite_overflow test passes
+  - 01-basics.nes :heavy_check_mark:
+  - 02-details.nes :heavy_check_mark:
+  - 03-timing.nes :heavy_check_mark:
+  - 04-obscure.nes :heavy_check_mark:
+  - 05-emulator.nes :heavy_check_mark:
   
 <br><br>
 
@@ -70,7 +76,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 <br><br>
 
 🔌<b>Mappers</b>
-- NTSC NES MMC3 IRQ Counter tests passes
+- NTSC NES MMC3 IRQ Counter test passes
   - 1.Clocking.nes :heavy_check_mark:
   - 2.Details.nes :heavy_check_mark:
   - 3.A12_clocking.nes :heavy_check_mark:
