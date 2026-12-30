@@ -66,6 +66,7 @@ class PPU {
   mapper;                    // The cartridge's, kept here as it is needed all the time
   watchesA12 = false;
   watchesTiles = false;
+  nameTablePatterns = false;
   canvas = new Canvas();
 
   setContext(context) {
@@ -77,6 +78,7 @@ class PPU {
     this.mapper = cartridge.getMapper();
     this.watchesA12 = this.mapper.watchesA12();
     this.watchesTiles = this.mapper.watchesTiles();
+    this.nameTablePatterns = this.mapper.usesNameTablesForPatterns();
   }
 
   isNMI() {
@@ -635,6 +637,12 @@ class PPU {
   readMemory(address) {
     address &= 0x3FFF;
     if (address >= 0x0000 && address <= 0x1FFF) {
+      if (this.nameTablePatterns) {
+        const nameTable = this.mapper.nameTableAt(address, this.nameTables);
+        if (nameTable) {
+          return nameTable.read(address & 0x03FF);
+        }
+      }
       return this.cartridge.readByPPU(address);
     } else if (address >= 0x2000 && address <= 0x3EFF) {
       address &= 0x0FFF;
@@ -665,7 +673,12 @@ class PPU {
   writeMemory(address, data) {
     address &= 0x3FFF;
     if (address >= 0x0000 && address <= 0x1FFF) {
-      this.cartridge.writeByPPU(address, data);
+      const nameTable = this.nameTablePatterns ? this.mapper.nameTableAt(address, this.nameTables) : undefined;
+      if (nameTable) {
+        nameTable.write(address & 0x03FF, data);
+      } else {
+        this.cartridge.writeByPPU(address, data);
+      }
     } else if (address >= 0x2000 && address <= 0x3EFF) {
       address &= 0x0FFF;
       const mapper = this.cartridge.getMapper();

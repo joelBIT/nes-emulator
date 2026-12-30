@@ -4,6 +4,7 @@ import { MapperZero } from "./mappers/mapper0.js";
 import { MapperOne } from "./mappers/mapper1.js";
 import { MapperTwo } from "./mappers/mapper2.js";
 import { MapperThree } from "./mappers/mapper3.js";
+import { MapperNineteen } from "./mappers/mapper19.js";
 import { MapperSixtySix } from "./mappers/mapper66.js";
 import { MapperFour } from "./mappers/mapper4.js";
 import { MapperFive } from "./mappers/mapper5.js";
@@ -24,6 +25,7 @@ import { MapperOneHundredForty } from "./mappers/mapper140.js";
 import { MapperOneHundredEighty } from "./mappers/mapper180.js";
 import { MapperOneHundredEightyFive } from "./mappers/mapper185.js";
 import { MapperTwoHundredSix } from "./mappers/mapper206.js";
+import { MapperTwoHundredTen } from "./mappers/mapper210.js";
 import { MapperSixtyEight } from "./mappers/mapper68.js";
 
 /**
@@ -130,7 +132,7 @@ export class Cartridge {
     }
     const ramOffset = this.mapper.mapProgramRAM(address);
     if (ramOffset >= 0) {
-      if (this.mapper.isProgramRAMWritable()) {
+      if (this.mapper.isProgramRAMWritable(address)) {
         this.programRAM.write(ramOffset, data);
       }
       return;
@@ -262,6 +264,11 @@ export class Cartridge {
       case 34:
         this.mapper = new MapperThirtyFour(this.programBanks, this.characterBanks, this.isNINA());
         break;
+      case 19:
+        this.programRAM = new ProgramRAM(0x4000);       // 8 KB of PRG RAM, and room for the chip's own RAM
+        this.mapper = new MapperNineteen(this.programBanks, this.characterBanks, this.characterROM, this.programRAM,
+            this.header.getSubmapperID());
+        break;
       case 66:
         this.mapper = new MapperSixtySix(this.programBanks, this.characterBanks);
         break;
@@ -292,6 +299,10 @@ export class Cartridge {
       case 206:
         this.mapper = new MapperTwoHundredSix(this.programBanks, this.characterBanks, this.header.getSubmapperID());
         break;
+      case 210:
+        this.mapper = new MapperTwoHundredTen(this.programBanks, this.characterBanks, this.isNamco175(),
+            this.header.getProgramRamBytes());
+        break;
       default:
         throw `Mapper ${this.header.getMapperID()} is not supported`;
     }
@@ -304,6 +315,15 @@ export class Cartridge {
   isNINA() {
     const submapper = this.header.getSubmapperID();
     return submapper === 1 || (submapper !== 2 && this.characterBanks > 1);
+  }
+
+  /**
+   * Mapper 210 is two chips. Without a submapper, the games with a battery are the ones for the Namco 175. Its games
+   * without one come out right as a Namco 340, as they write the mirroring that their boards are wired for.
+   */
+  isNamco175() {
+    const submapper = this.header.getSubmapperID();
+    return submapper === 1 || (submapper !== 2 && this.hasBattery);
   }
 
   reset() {

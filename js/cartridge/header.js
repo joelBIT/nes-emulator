@@ -127,6 +127,15 @@ export class FormatHeader {
     return this.isINES2() ? this.header.getUint8(8) >> 4 : 0;
   }
 
+  /**
+   * @returns {number|undefined} bytes of PRG RAM, with and without a battery, if a NES 2.0 header tells
+   */
+  getProgramRamBytes() {
+    const sizes = this.isINES2() ? this.header.getUint8(10) : 0;
+    const bytes = [sizes & 0x0F, sizes >> 4].reduce((total, shift) => total + (shift > 0 ? 64 << shift : 0), 0);
+    return bytes > 0 ? bytes : undefined;
+  }
+
   getProgramRamSize() {
     return this.header.getUint8(8);
   }

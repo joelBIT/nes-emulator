@@ -143,6 +143,22 @@ export class Mapper {
   }
 
   /**
+   * @returns {object|undefined} what to send the audio thread for a write the cartridge has just taken
+   */
+  soundWrite(address, data) {
+    if (this.isSoundRegister(address)) {
+      return {address: address, data: data};
+    }
+  }
+
+  /**
+   * @returns {boolean} true if the pattern tables can be in the console's memory, see nameTableAt()
+   */
+  usesNameTablesForPatterns() {
+    return false;
+  }
+
+  /**
    * @returns {boolean} true if the mapper has to know which background tile is being fetched, see tileStarted()
    */
   watchesTiles() {
@@ -177,7 +193,7 @@ export class Mapper {
     return -1;
   }
 
-  isProgramRAMWritable() {
+  isProgramRAMWritable(address) {
     return true;
   }
 

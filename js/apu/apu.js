@@ -3,6 +3,7 @@ import { TriangleChannel } from "./channels/triangle.js";
 import { NoiseChannel } from "./channels/noise.js";
 import { DeltaModulationChannel } from "./channels/dmc.js";
 import { Mmc5Audio } from "./channels/mmc5.js";
+import { Namco163Audio } from "./channels/namco163.js";
 
 /**
  * The sample rate for the system is 44100 Hz.
@@ -43,6 +44,7 @@ export class APU {
 
   // Extra channels on the cartridge
   mmc5 = new Mmc5Audio();
+  namco163 = new Namco163Audio();
 
   /**
    * All output samples from the channels get mixed together. As in the NES, the mixing is not linear: the two square
@@ -62,7 +64,8 @@ export class APU {
     const tnd = this.triangleOutput / 8227 + this.noiseOutput / 12241 + this.dmcOutput / 22638;
     const tndOut = tnd === 0 ? 0 : 159.79 / (1 / tnd + 100);
 
-    return squareOut + tndOut + (this.mmc5.active ? this.mmc5.mixedOutputSample() : 0);
+    return squareOut + tndOut + (this.mmc5.active ? this.mmc5.mixedOutputSample() : 0)
+        + (this.namco163.active ? this.namco163.mixedOutputSample() : 0);
   }
 
   /**
@@ -143,6 +146,9 @@ export class APU {
       if (this.mmc5.active) {
         this.mmc5.clock();
       }
+      if (this.namco163.active) {
+        this.namco163.clock();
+      }
     }
 
     this.clockCounter[0]++;
@@ -156,6 +162,11 @@ export class APU {
   write(address, data, pages) {
     if (pages) {      // Cartridge memory for the DMC, sent ahead of a sample starting or after a bank switch
       this.deltaModulationChannel.updateMemory(pages);
+    }
+
+    if (address >= 0x4800 && address <= 0x487F) {      // The RAM of a Namco 163, with the submapper above the byte
+      this.namco163.setSubmapper(data >> 8);
+      this.namco163.write(address & 0x7F, data & 0xFF);
     }
 
     switch (address) {
@@ -362,6 +373,10 @@ export class APU {
         }
         break;
 
+      case 0xE000:          // Halts the sound of a Namco 163
+        this.namco163.setHalted(data !== 0);
+        break;
+
       case 0x5000:          // Also a register of the MMC5
         if (data === 'reset') {
           this.reset();
@@ -394,6 +409,7 @@ export class APU {
     this.squareChannel1.reset();
     this.deltaModulationChannel.reset();
     this.mmc5.reset();
+    this.namco163.reset();
     this.frameClockCounter[0] = 0x00000000;
     this.clockCounter[0] = 0x00000000;
     this.fiveStep = false;

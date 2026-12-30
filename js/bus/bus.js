@@ -139,7 +139,7 @@ export class Bus {
       data = this.readController(this.CONTROLLER_1);
     } else if (address === 0x4017) {
       data = this.readController(this.CONTROLLER_2);
-    } else if (address >= 0x5000) {
+    } else if (address >= 0x4020) {
       data = this.cartridge.readByCPU(address);
     }
     this.openBus = data ?? this.openBus;
@@ -200,8 +200,9 @@ export class Bus {
       this.writes.push({address: address, data: data});     // The APU in the audio thread follows the same sequence
     } else if (address >= 0x4020) {     // Cartridge space, some mappers have registers low in it
       this.cartridge.writeByCPU(address, data, followsWrite);
-      if (this.cartridge.getMapper().isSoundRegister(address)) {
-        this.writes.push({address: address, data: data});     // For the channels in the audio thread
+      const soundWrite = this.cartridge.getMapper().soundWrite(address, data);
+      if (soundWrite) {
+        this.writes.push(soundWrite);     // For the channels in the audio thread
       }
       if (this.dmcEnabled) {      // The write may have switched banks under a sample that is playing
         const pages = this.changedDMCPages();
