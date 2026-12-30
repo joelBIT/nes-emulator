@@ -80,14 +80,14 @@ export class Cartridge {
    * @param address         the address to be mapped, if possible
    * @param data            data to be written, or used to switch banks and other settings
    */
-  writeByCPU(address, data) {
+  writeByCPU(address, data, followsWrite = false) {
     if (address >= 0x6000 && address <= 0x7FFF) {
       if (!this.mapper.handlesProgramRAM()) {
         this.programRAM.write(address, data);
         return;
       }
     }
-    this.mapper.mapWriteByCPU(address, data);
+    this.mapper.mapWriteByCPU(address, data, followsWrite);
   }
 
   /**

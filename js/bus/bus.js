@@ -147,8 +147,10 @@ export class Bus {
   /**
    *  The RAM is addressed within an 8-kilobyte range even though there are only 2 kilobytes available. Every 2 kilobyte
    *  is mirrored. The CPU invokes this write(..) method.
+   *
+   *  followsWrite is true for a write made on the cycle right after another write to the same address.
    */
-  write(address, data) {
+  write(address, data, followsWrite = false) {
     if (address >= 0x0000 && address <= 0x1FFF) {
       this.internalRAM[address & 0x07FF] = data;
     } else if (address >= 0x2000 && address <= 0x3FFF) {    // PPU Address range. The PPU only has 8 primary registers and these are repeated throughout this range.
@@ -172,7 +174,7 @@ export class Bus {
       this.frameCounter.write(data, this.systemClock.isTimeToReadBus());
       this.writes.push({address: address, data: data});     // The APU in the audio thread follows the same sequence
     } else if (address >= 0x6000) {
-      this.cartridge.writeByCPU(address, data);
+      this.cartridge.writeByCPU(address, data, followsWrite);
       if (this.dmcEnabled) {      // The write may have switched banks under a sample that is playing
         const pages = this.changedDMCPages();
         if (pages.length > 0) {

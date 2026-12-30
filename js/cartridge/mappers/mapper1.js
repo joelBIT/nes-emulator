@@ -69,12 +69,16 @@ export class MapperOne extends Mapper {
     return (upper ? last : bank) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
   }
 
-  mapWriteByCPU(address, data) {
+  /**
+   * The serial port takes no bit from a write on the cycle after another write, which read-modify-write instructions
+   * make. A reset (bit 7) is never ignored.
+   */
+  mapWriteByCPU(address, data, followsWrite = false) {
     if (data & 0x80) {
       this.shiftRegister[0] = 0x00;
       this.writeCounter[0] = 0;
       this.controlRegister[0] = this.controlRegister[0] | 0x0C;
-    } else {
+    } else if (!followsWrite) {
       this.shiftRegister[0] |= (data & 0x01) << this.writeCounter[0];
       this.writeCounter[0]++;
       

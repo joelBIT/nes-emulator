@@ -223,6 +223,7 @@ class CPU {
     this.programCounter.increment();
 
     this.absoluteAddress.set(address + this.registerX.get());
+    this.dummyRead(address, this.registerX.get());
 
     return cycle;
   }
@@ -237,7 +238,9 @@ class CPU {
     this.tempHigh.set(this.read(this.programCounter.get()));
     this.programCounter.increment();
 
-    this.absoluteAddress.set(((this.tempHigh.get() << 8) | this.tempLow.get()) + this.registerY.get());
+    const base = (this.tempHigh.get() << 8) | this.tempLow.get();
+    this.absoluteAddress.set(base + this.registerY.get());
+    this.dummyRead(base, this.registerY.get());
 
     return ((this.absoluteAddress.get() & 0xFF00) !== (this.tempHigh.get() << 8)) ? 1 : 0;
   }
@@ -304,7 +307,9 @@ class CPU {
     this.tempLow.set(this.read((this.tempValue.get() & 0x00FF)));
     this.tempHigh.set(this.read((this.tempValue.get() + 1) & 0x00FF));
 
-    this.absoluteAddress.set(((this.tempHigh.get() << 8) | this.tempLow.get()) + this.registerY.get());
+    const base = (this.tempHigh.get() << 8) | this.tempLow.get();
+    this.absoluteAddress.set(base + this.registerY.get());
+    this.dummyRead(base, this.registerY.get());
 
     return ((this.absoluteAddress.get() & 0xFF00) !== (this.tempHigh.get() << 8)) ? 1 : 0;
   }
@@ -364,6 +369,30 @@ class CPU {
    */
   read(address) {
     return this.bus.read(address);
+  }
+
+  /**
+   * The write of a read-modify-write instruction. The 6502 writes the value it read back unchanged first, and the new
+   * value on the next cycle. Registers and mappers react to both.
+   */
+  writeModified(data) {
+    this.write(this.absoluteAddress.get(), this.fetched.get());
+    this.bus.write(this.absoluteAddress.get(), data, true);
+  }
+
+  /**
+   * Indexed addressing adds the index to the low byte first and reads from there, before the carry has reached the high
+   * byte. Instructions that only read skip this when there is no carry, as the address is then already right.
+   *
+   * @param base      the address before indexing
+   * @param index     the value of the index register
+   */
+  dummyRead(base, index) {
+    const name = this.instructions.get(this.operationCode.get()).name;
+    const carry = (base & 0x00FF) + index > 0x00FF;
+    if (name !== 'XXX' && (carry || !PAGE_CROSS_OPERATIONS.has(name))) {
+      this.read((base & 0xFF00) | ((base + index) & 0x00FF));
+    }
   }
 
   /*
@@ -500,7 +529,7 @@ class CPU {
     if (this.instructions.get(this.operationCode.get()).addressMode.name.includes("IMP")) {
       this.accumulator.set(this.tempValue.get() & 0x00FF);
     } else {
-      this.write(this.absoluteAddress.get(), this.tempValue.get() & 0x00FF);
+      this.writeModified(this.tempValue.get() & 0x00FF);
     }
 
     return 0;
@@ -751,7 +780,7 @@ class CPU {
     this.fetch();
 
     this.tempValue.set(this.fetched.get() - 1);
-    this.write(this.absoluteAddress.get(), this.tempValue.get() & 0x00FF);
+    this.writeModified(this.tempValue.get() & 0x00FF);
     (this.tempValue.get() & 0x00FF) === 0x0000 ? this.statusRegister.setFlag(Flags.Z) : this.statusRegister.clearFlag(Flags.Z);
     this.tempValue.get() & 0x0080 ? this.statusRegister.setFlag(Flags.N) : this.statusRegister.clearFlag(Flags.N);
 
@@ -800,7 +829,7 @@ class CPU {
     this.fetch();
 
     this.tempValue.set(this.fetched.get() + 1);
-    this.write(this.absoluteAddress.get(), this.tempValue.get() & 0x00FF);
+    this.writeModified(this.tempValue.get() & 0x00FF);
     (this.tempValue.get() & 0x00FF) === 0x0000 ? this.statusRegister.setFlag(Flags.Z) : this.statusRegister.clearFlag(Flags.Z);
     this.tempValue.get() & 0x0080 ? this.statusRegister.setFlag(Flags.N) : this.statusRegister.clearFlag(Flags.N);
 
@@ -907,7 +936,7 @@ class CPU {
     if (this.instructions.get(this.operationCode.get()).addressMode.name.includes("IMP")) {
       this.accumulator.set(this.tempValue.get() & 0x00FF);
     } else {
-      this.write(this.absoluteAddress.get(), this.tempValue.get() & 0x00FF);
+      this.writeModified(this.tempValue.get() & 0x00FF);
     }
 
     return 0;
@@ -1004,7 +1033,7 @@ class CPU {
     if (this.instructions.get(this.operationCode.get()).addressMode.name.includes("IMP")) {
       this.accumulator.set(this.tempValue.get() & 0x00FF);
     } else {
-      this.write(this.absoluteAddress.get(), this.tempValue.get() & 0x00FF);
+      this.writeModified(this.tempValue.get() & 0x00FF);
     }
 
     return 0;
@@ -1024,7 +1053,7 @@ class CPU {
     if (this.instructions.get(this.operationCode.get()).addressMode.name.includes("IMP")) {
       this.accumulator.set(this.tempValue.get() & 0x00FF);
     } else {
-      this.write(this.absoluteAddress.get(), this.tempValue.get() & 0x00FF);
+      this.writeModified(this.tempValue.get() & 0x00FF);
     }
 
     return 0;
