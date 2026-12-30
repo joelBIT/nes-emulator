@@ -5,6 +5,7 @@ import { TriangleChannel } from "./channels/triangle.js";
 import { NoiseChannel } from "./channels/noise.js";
 import { DeltaModulationChannel } from "./channels/dmc.js";
 import { Mmc5Audio } from "./channels/mmc5.js";
+import { Sunsoft5bAudio } from "./channels/sunsoft5b.js";
 import { Namco163Audio } from "./channels/namco163.js";
 import { Vrc6Audio } from "./channels/vrc6.js";
 import { Vrc7Audio } from "./channels/vrc7.js";
@@ -48,6 +49,7 @@ export class APU {
   // Extra channels on the cartridge
   mmc5 = new Mmc5Audio();
   namco163 = new Namco163Audio();
+  sunsoft5b = new Sunsoft5bAudio();
   vrc6 = new Vrc6Audio();
   vrc7 = new Vrc7Audio();
 
@@ -77,6 +79,7 @@ export class APU {
 
     return squareOut + tndOut + (this.mmc5.active ? this.mmc5.mixedOutputSample() : 0)
         + (this.namco163.active ? this.namco163.mixedOutputSample() : 0)
+        + (this.sunsoft5b.active ? this.sunsoft5b.mixedOutputSample() : 0)
         + (this.vrc6.active ? this.vrc6.mixedOutputSample() : 0)
         + (this.vrc7.active ? this.vrc7.mixedOutputSample() : 0);
   }
@@ -130,6 +133,9 @@ export class APU {
       }
       if (this.namco163.active) {
         this.namco163.clock();
+      }
+      if (this.sunsoft5b.active) {
+        this.sunsoft5b.clock();
       }
       if (this.vrc6.active) {
         this.vrc6.clock();
@@ -300,6 +306,10 @@ export class APU {
         this.mmc5.setActiveChannels(data);
         break;
 
+      case ApuEvent.SUNSOFT_5B:
+        this.sunsoft5b.write(data >> 8, data & 0xFF);
+        break;
+
       case ApuEvent.FRAME:
         this.clockQuarterFrame();
         if (data) {
@@ -361,6 +371,7 @@ export class APU {
     this.deltaModulationChannel.reset();
     this.mmc5.reset();
     this.namco163.reset();
+    this.sunsoft5b.reset();
     this.vrc6.reset();
     this.vrc7.reset();
     this.clockCounter[0] = 0x00000000;

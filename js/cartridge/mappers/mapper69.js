@@ -1,5 +1,6 @@
 import { Mapper } from "./mapper.js";
 import { Mirror } from "../../mirror.js";
+import { ApuEvent } from "../../apu/events.js";
 
 /**
  * The Sunsoft FME-7 is a mapper IC used by Sunsoft in several of its games. It is nearly identical to the Sunsoft 5A
@@ -18,6 +19,7 @@ export class MapperSixtyNine extends Mapper {
   id = 69;
   mirrorMode = Mirror.HARDWARE;
   commandRegister = new Uint8Array(1);
+  soundRegister = 0;            // Of the Sunsoft 5B, as written to $C000
 
   programRamEnabled = false;
   programRamSelected = false;   // If false, program ROM is selected
@@ -91,6 +93,10 @@ export class MapperSixtyNine extends Mapper {
    *
    */
   mapWriteByCPU(address, data) {
+    if (address >= 0xC000 && address <= 0xDFFF) {
+      this.soundRegister = data;
+    }
+
     if (address >= 0x8000 && address <= 0x9FFF) {
       this.commandRegister[0] = data & 0x0F;
     }
@@ -149,6 +155,20 @@ export class MapperSixtyNine extends Mapper {
           this.counter[0] = (this.counter[0] & 0x00FF) | (data << 8);
           break;
       }
+    }
+  }
+
+  isSoundRegister(address) {
+    return address >= 0xE000;
+  }
+
+  /**
+   * A write to $E000-$FFFF goes to the register of the Sunsoft 5B picked at $C000. The chip takes no writes while any of
+   * that value's top four bits is set. Boards without the chip have no games that write here.
+   */
+  soundWrite(address, data) {
+    if (this.isSoundRegister(address) && this.soundRegister < 0x10) {
+      return {address: ApuEvent.SUNSOFT_5B, data: (this.soundRegister << 8) | data};
     }
   }
 
@@ -233,6 +253,7 @@ export class MapperSixtyNine extends Mapper {
     this.programBank[2] = 0;
     this.programBank[3] = (this.programBanks * 2 - 1);    // Fixed to the last bank, never changes
     this.commandRegister[0] = 0;
+    this.soundRegister = 0;
 
     this.irqEnabled = false;
     this.counterEnabled = false;

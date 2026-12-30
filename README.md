@@ -155,7 +155,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 66: GxROM
       - Mapper 67: Sunsoft-3
       - Mapper 68: Sunsoft-4
-      - Mapper 69: JxROM
+      - Mapper 69: JxROM (Sunsoft FME-7, with the sound of the 5B)
       - Mapper 70: Bandai 74161
       - Mapper 71: Camerica and Codemasters
       - Mapper 72: Jaleco JF-17 (without its sample player)
