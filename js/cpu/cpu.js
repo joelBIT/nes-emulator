@@ -964,17 +964,12 @@ class CPU {
 
   /**
    * NOP   No Operation
+   *
+   * The unofficial NOPs with a memory operand read it and throw it away. This matters where reading changes something,
+   * such as the PPU's status register.
    */
   NOP() {
-    switch (this.operationCode.get()) {
-      case 0x1C:
-      case 0x3C:
-      case 0x5C:
-      case 0x7C:
-      case 0xDC:
-      case 0xFC:
-        return 1;
-    }
+    this.fetch();
     return 0;
   }
 
