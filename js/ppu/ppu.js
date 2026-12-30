@@ -695,9 +695,10 @@ class PPU {
    * "palette << 2" - Each palette is 4 bytes in size
    * "pixel"        - Each pixel index is either 0, 1, 2 or 3
    * "& 0x3F"       - Prevents reading beyond the bounds of the palScreen array
+   * The emphasis bits of the mask register select which version of the palette is used.
    */
   getColor(palette, pixel) {
-    return Color[this.readMemory(0x3F00 + (palette << 2) + pixel) & 0x3F];
+    return Color[this.maskRegister.getEmphasis()][this.readMemory(0x3F00 + (palette << 2) + pixel) & 0x3F];
   }
 
   reset() {

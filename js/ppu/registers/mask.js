@@ -38,6 +38,10 @@ export class MaskRegister {
     return (this.mask[0] & 0x10) >> 4;
   }
 
+  getEmphasis() {
+    return this.mask[0] >> 5;
+  }
+
   setRegister(data) {
     this.mask[0] = data;
   }

@@ -1,7 +1,7 @@
 /**
  *  Palette. Each triplet represents the RGB (Red, Green, Blue) color.
  */
-export const Color = [
+const PALETTE = [
   [101,101,101], [0,45,105], [19,31,127], [60,19,124], [96,11,98], [115,10,55], [113,15,7], [90,26,0], [52,40,0], [11,52,0],
   [0,60,0], [0,61,16], [0,56,64], [0,0,0], [0,0,0], [0,0,0], [174,174,174], [15,99,179], [64,81,208], [120,65,204], [167,54,169],
   [192,52,112], [189,60,48], [159,74,0], [109,92,0], [54,109,0], [7,119,4], [0,121,61], [0,114,125], [0,0,0], [0,0,0], [0,0,0],
@@ -10,3 +10,14 @@ export const Color = [
   [209,216,255], [232,209,255], [251,205,253], [255,204,229], [255,207,202], [248,213,180], [228,220,168], [204,227,169],
   [185,232,184], [174,232,208], [175,229,234], [182,182,182], [0,0,0], [0,0,0]
 ];
+
+// How much of a channel is left when another color is emphasized
+const ATTENUATION = 0.816;
+
+/**
+ * The palette as it looks with each combination of the emphasis bits, bits 5-7 of $2001 (red, green and blue on NTSC).
+ * Emphasizing a color does not brighten it, it dims the other two, so all three bits together dim the whole picture.
+ * Indexed by the three bits, then by the color.
+ */
+export const Color = Array.from({length: 8}, (_, emphasis) => PALETTE.map(color => color.map((value, channel) =>
+  (emphasis & ~(1 << channel)) ? Math.round(value * ATTENUATION) : value)));
