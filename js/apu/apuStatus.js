@@ -2,14 +2,19 @@ import { Region } from "../region.js";
 import { LengthCounter } from "./counter.js";
 
 /**
- * The sound is produced by the APU in the audio thread, which the CPU cannot read from. This class keeps track of the
- * parts of the APU that the CPU can observe through $4015 (and the DMC's IRQ), timed next to the CPU.
+ * The sound is produced by the APU in the audio thread, which the CPU cannot read from. The length counters and the DMC's
+ * reading of samples, which the CPU can observe through $4015 and the DMC's IRQ, are therefore handled here, next to the
+ * CPU. The audio thread is told the results, see ApuEvent.
  */
 export class ApuStatus {
 
   rateTable;      // DMC periods in CPU cycles
 
-  constructor() {
+  /**
+   * @param readMemory    reads a byte of cartridge memory, for the DMC
+   */
+  constructor(readMemory) {
+    this.readMemory = readMemory;
     this.setRegion(Region.NTSC);
     this.reset();
   }
@@ -25,6 +30,7 @@ export class ApuStatus {
    */
   clock(halfFrame) {
     this.fetched = false;
+    this.startedSample = -1;      // The byte the DMC starts to play on this cycle, if it does
     if (halfFrame || this.lengthWritten) {
       this.clockLengthCounters(halfFrame);
     }
@@ -50,6 +56,14 @@ export class ApuStatus {
       this.newHalt[i] = this.newLength[i] = undefined;
     });
     this.lengthWritten = false;
+    this.updateActiveChannels();
+  }
+
+  /**
+   * Keeps activeChannels, a bit for each length counter that is above zero, in step with the counters.
+   */
+  updateActiveChannels() {
+    this.activeChannels = this.lengthCounters.reduce((bits, counter, i) => counter.getCounter() > 0 ? bits | (1 << i) : bits, 0);
   }
 
   setHalt(channel, halt) {
@@ -64,10 +78,12 @@ export class ApuStatus {
     if (this.bufferEmpty && this.bytesRemaining > 0) {
       this.bufferEmpty = false;
       this.fetched = true;      // The CPU is halted while the byte is read, see the bus
+      this.buffer = this.readMemory(this.address);
+      this.address = this.address === 0xFFFF ? 0x8000 : this.address + 1;
       this.bytesRemaining--;
       if (this.bytesRemaining === 0) {
         if (this.loop) {
-          this.bytesRemaining = this.sampleLength;
+          this.restartSample();
         } else if (this.irqEnabled) {
           this.irq = true;
         }
@@ -78,9 +94,17 @@ export class ApuStatus {
       this.timer = this.rate;
       if (--this.bitsRemaining <= 0) {
         this.bitsRemaining = 8;
+        if (!this.bufferEmpty) {
+          this.startedSample = this.buffer;
+        }
         this.bufferEmpty = true;
       }
     }
+  }
+
+  restartSample() {
+    this.address = this.sampleStart;
+    this.bytesRemaining = this.sampleLength;
   }
 
   /**
@@ -119,6 +143,9 @@ export class ApuStatus {
           this.irq = false;
         }
         break;
+      case 0x4012:
+        this.sampleStart = 0xC000 | (data << 6);
+        break;
       case 0x4013:
         this.sampleLength = (data << 4) + 1;
         break;
@@ -130,11 +157,12 @@ export class ApuStatus {
             this.newLength[i] = undefined;
           }
         });
+        this.updateActiveChannels();
         this.irq = false;
         if ((data & 0x10) === 0) {
           this.bytesRemaining = 0;
         } else if (this.bytesRemaining === 0) {
-          this.bytesRemaining = this.sampleLength;
+          this.restartSample();
         }
         break;
     }
@@ -144,12 +172,7 @@ export class ApuStatus {
    * Bits 0-4 and 7 of a $4015 read. Reading does not clear the DMC's interrupt flag.
    */
   readStatus() {
-    let status = this.irq ? 0x80 : 0x00;
-    this.lengthCounters.forEach((counter, i) => {
-      if (counter.getCounter() > 0) {
-        status |= 1 << i;
-      }
-    });
+    let status = (this.irq ? 0x80 : 0x00) | this.activeChannels;
     if (this.bytesRemaining > 0) {
       status |= 0x10;
     }
@@ -162,6 +185,7 @@ export class ApuStatus {
     this.newHalt = new Array(4);      // Written, but not yet in effect
     this.newLength = new Array(4);
     this.lengthWritten = false;
+    this.activeChannels = 0;
 
     this.irq = false;
     this.irqEnabled = false;
@@ -171,6 +195,9 @@ export class ApuStatus {
     this.bitsRemaining = 8;
     this.bufferEmpty = true;
     this.sampleLength = 1;
+    this.sampleStart = this.address = 0xC000;
+    this.buffer = 0;
+    this.startedSample = -1;
     this.bytesRemaining = 0;
     this.fetched = false;
   }

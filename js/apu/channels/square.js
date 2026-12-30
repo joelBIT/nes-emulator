@@ -1,4 +1,3 @@
-import { LengthCounter } from "../counter.js";
 import { Sequencer } from "../sequencer.js";
 import { Envelope } from "../envelope.js";
 import { Sweeper } from "../sweeper.js";
@@ -29,13 +28,11 @@ export class SquareChannel {
   id;
   waveform = 0;       // The 8 steps of the selected duty cycle, one bit each
   step = 0;           // Position in the waveform. It is kept when the pitch or the duty cycle changes
-  enabled = false;
-  halted = false;
+  active = false;     // True while the length counter is above zero, as told by ApuStatus
+  halted = false;     // Makes the envelope loop
 
   dutyCycleSequences = [0b01000000, 0b01100000, 0b01111000, 0b10011111];    // 12.5%, 25%, 50%, 75%
 
-  linearCounter = new LengthCounter();
-  lengthCounter = new LengthCounter();
   sequencer = new Sequencer();
   envelope = new Envelope();
   sweeper = new Sweeper();
@@ -54,10 +51,6 @@ export class SquareChannel {
 
   disableEnvelope(disable) {
     this.envelope.setDisable(disable);
-  }
-
-  haltCounter(halt) {
-    this.lengthCounter.setHalt(halt);
   }
 
   startEnvelope() {
@@ -79,14 +72,6 @@ export class SquareChannel {
     this.waveform = this.dutyCycleSequences[index];
   }
 
-  clockCounter() {
-    this.lengthCounter.clock(this.enabled);
-  }
-
-  clearCounter() {
-    this.lengthCounter.clear();
-  }
-
   reloadTimer() {
     this.sequencer.reloadTimer();
   }
@@ -103,16 +88,8 @@ export class SquareChannel {
     this.envelope.clock(this.halted);
   }
 
-  setCounter(index) {
-    this.lengthCounter.setCounter(index);
-  }
-
-  setEnable(enable) {
-    this.enabled = enable;
-  }
-
-  isEnabled() {
-    return this.enabled;
+  setActive(active) {
+    this.active = active;
   }
 
   setHalt(halt) {
@@ -120,17 +97,15 @@ export class SquareChannel {
   }
 
   clock() {
-    if (this.enabled) {
-      this.sequencer.decrementTimer();
-      if (this.sequencer.getTimer() === 0xFFFF) {
-        this.sequencer.reloadTimer();
-        this.step = (this.step + 1) & 0x07;
-      }
+    this.sequencer.decrementTimer();
+    if (this.sequencer.getTimer() === 0xFFFF) {
+      this.sequencer.reloadTimer();
+      this.step = (this.step + 1) & 0x07;
     }
   }
 
   getOutput() {
-    if (this.lengthCounter.getCounter() > 0 && !this.sweeper.isMuted(this.sequencer.getReloadValue(), this.id)) {
+    if (this.active && !this.sweeper.isMuted(this.sequencer.getReloadValue(), this.id)) {
       return ((this.waveform >> this.step) & 0x01) * this.envelope.getOutput();     // 0 - 15
     }
     return 0.0;
@@ -139,10 +114,8 @@ export class SquareChannel {
   reset() {
     this.waveform = 0;
     this.step = 0;
-    this.enabled = false;
+    this.active = false;
     this.halted = false;
-    this.linearCounter.reset();
-    this.lengthCounter.reset();
     this.sequencer.reset();
     this.envelope.reset();
     this.sweeper.reset();

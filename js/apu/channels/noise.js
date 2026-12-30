@@ -1,4 +1,3 @@
-import { LengthCounter } from "../counter.js";
 import { Envelope } from "../envelope.js";
 import { Sequencer } from "../sequencer.js";
 
@@ -13,9 +12,8 @@ import { Sequencer } from "../sequencer.js";
  *
  */
 export class NoiseChannel {
-  enabled = false;
-  halted = false;
-  lengthCounter = new LengthCounter();
+  active = false;     // True while the length counter is above zero, as told by ApuStatus
+  halted = false;     // Makes the envelope loop
   envelope = new Envelope();
   sequencer = new Sequencer();
   output = 0.0;
@@ -42,14 +40,6 @@ export class NoiseChannel {
     this.envelope.start();
   }
 
-  clockCounter() {
-    this.lengthCounter.clock(this.enabled);
-  }
-
-  clearCounter() {
-    this.lengthCounter.clear();
-  }
-
   clockEnvelope() {
     this.envelope.clock(this.halted);
   }
@@ -58,21 +48,12 @@ export class NoiseChannel {
     this.sequencer.setReloadFromTable(index);
   }
 
-  setCounter(index) {
-    this.lengthCounter.setCounter(index);
-  }
-
-  setEnable(enable) {
-    this.enabled = enable;
-  }
-
-  isEnabled() {
-    return this.enabled;
+  setActive(active) {
+    this.active = active;
   }
 
   setHalt(halt) {
     this.halted = halt;
-    this.lengthCounter.setHalt(halt);      // The same bit also stops the length counter
   }
 
   setTonal(tonal) {
@@ -84,20 +65,18 @@ export class NoiseChannel {
    * sequence and sounds metallic.
    */
   clock() {
-    if (this.enabled) {
-      this.sequencer.decrementTimer();
-      if (this.sequencer.getTimer() === 0xFFFF) {
-        this.sequencer.reloadTimer();
-        const sequence = this.sequencer.getSequence();
-        const feedback = (sequence ^ (sequence >> (this.tonal ? 6 : 1))) & 0x0001;
-        this.sequencer.setSequence((feedback << 14) | (sequence >> 1));
-        this.sequencer.setOutput(this.sequencer.getSequence() & 0x00000001);
-      }
+    this.sequencer.decrementTimer();
+    if (this.sequencer.getTimer() === 0xFFFF) {
+      this.sequencer.reloadTimer();
+      const sequence = this.sequencer.getSequence();
+      const feedback = (sequence ^ (sequence >> (this.tonal ? 6 : 1))) & 0x0001;
+      this.sequencer.setSequence((feedback << 14) | (sequence >> 1));
+      this.sequencer.setOutput(this.sequencer.getSequence() & 0x00000001);
     }
   }
 
   getOutput() {
-    if (this.lengthCounter.getCounter() > 0) {
+    if (this.active) {
       this.output = this.sequencer.getOutput() * this.envelope.getOutput();     // 0 - 15
     } else {
       this.output = 0.0;
@@ -106,9 +85,8 @@ export class NoiseChannel {
   }
 
   reset() {
-    this.enabled = false;
+    this.active = false;
     this.halted = false;
-    this.lengthCounter.reset();
     this.envelope.reset();
     this.sequencer.reset();
     this.sequencer.setSequence(1);

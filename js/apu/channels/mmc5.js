@@ -1,10 +1,50 @@
 import { SquareChannel } from "./square.js";
+import { LengthCounter } from "../counter.js";
 
 /**
  * The same as the console's square channels, except that there is no sweep unit and that very short periods are not
  * silenced.
  */
 class ExpansionSquareChannel extends SquareChannel {
+  lengthCounter = new LengthCounter();
+  enabled = false;
+
+  setEnable(enable) {
+    this.enabled = enable;
+    if (!enable) {
+      this.lengthCounter.clear();
+    }
+  }
+
+  isEnabled() {
+    return this.enabled;
+  }
+
+  setHalt(halt) {
+    super.setHalt(halt);
+    this.lengthCounter.setHalt(halt);      // The same bit also stops the length counter
+  }
+
+  setCounter(index) {
+    this.lengthCounter.setCounter(index);
+  }
+
+  clockCounter() {
+    this.lengthCounter.clock(this.enabled);
+  }
+
+  clock() {
+    if (this.enabled) {
+      super.clock();
+    }
+  }
+
+  reset() {
+    super.reset();
+    this.lengthCounter.reset();
+    this.enabled = false;
+  }
+
   getOutput() {
     if (this.lengthCounter.getCounter() > 0) {
       return ((this.waveform >> this.step) & 0x01) * this.envelope.getOutput();     // 0 - 15
@@ -50,9 +90,6 @@ export class Mmc5Audio {
     } else if (address === 0x5015) {
       this.squares.forEach((square, i) => {
         square.setEnable(data & (1 << i));
-        if (!square.isEnabled()) {
-          square.clearCounter();
-        }
       });
     }
   }
@@ -61,7 +98,6 @@ export class Mmc5Audio {
     if (register === 0) {
       square.setDuty((data & 0xC0) >> 6);
       square.setHalt(data & 0x20);
-      square.haltCounter(data & 0x20);
       square.setVolume(data & 0x0F);
       square.disableEnvelope(data & 0x10);
     } else if (register === 2) {

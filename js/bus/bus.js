@@ -5,8 +5,7 @@ import { DMA } from './dma.js';
 import { SystemClock } from "./systemClock.js";
 import { FrameCounter } from "../apu/frameCounter.js";
 import { ApuStatus } from "../apu/apuStatus.js";
-
-const DMC_PAGES = [0x8000, 0xC000, 0xE000];     // The parts of cartridge memory the DMC can reach
+import { ApuEvent } from "../apu/events.js";
 
 /**
  * A bus is used for communication between NES components such as CPU, Memory, and PPU (i.e., the communication that
@@ -18,15 +17,13 @@ export class Bus {
   CONTROLLER_1 = 0;
   CONTROLLER_2 = 1;
   strobe = false;                             // Bit 0 of the last $4016 write
-  writes = [];                                // Contain writes made by the CPU to the APU
+  writes = [];                                // For the audio thread: writes by the CPU to the APU, and ApuEvents
   cpuCycle = 0;                               // CPU cycles since reset, the timestamp of those writes
   dma = new DMA();
   systemClock = new SystemClock();
   frameCounter = new FrameCounter();
-  apuStatus = new ApuStatus();
-  dmcEnabled = false;                         // Bit 4 of the last $4015 write
-  dmcSources = [];                            // Where the DMC's copy of cartridge memory was taken from, per 4 KB
-  dmcPages = [];                              // The bytes of that copy, per 8 KB page
+  apuStatus = new ApuStatus(address => this.cartridge.readByCPU(address) ?? this.openBus);
+  activeChannels = 0;                         // As last sent to the audio thread
   stallCycles = 0;                            // CPU cycles left to wait for the DMC to read a sample byte
   openBus = 0;                                // The last value on the CPU's data bus, read where nothing drives it
 
@@ -94,6 +91,7 @@ export class Bus {
       }
       this.frameCounter.clock();      // Keeps running while DMA halts the CPU
       this.apuStatus.clock(this.frameCounter.halfFrame);
+      this.reportToAudio();
       if (this.apuStatus.fetched) {
         // Usually 4 cycles. During OAM DMA it costs 2, which also keeps that DMA's reads and writes on their cycles.
         this.stallCycles = this.dma.isTransfer() ? 2 : 4;
@@ -191,14 +189,9 @@ export class Bus {
       this.ppu.writeRegister(address & 0x0007, data);          // bitwise AND operation to mask the bottom 3 bits, which is the equivalent of addr % 8.
     } else if ((address >= 0x4000 && address <= 0x4013) || address === 0x4015) {
       this.apuStatus.write(address, data);
-      const write = {address: address, data: data};
-      if (address === 0x4015) {
-        this.dmcEnabled = (data & 0x10) !== 0;
-        if (this.dmcEnabled) {
-          write.pages = this.changedDMCPages(true);
-        }
+      if (address !== 0x4015) {     // Turning channels on and off only concerns ApuStatus, which reports what it did
+        this.writes.push({address: address, data: data});     // Postpone write to the APU
       }
-      this.writes.push(write);      // Postpone write to the APU
     } else if (address === 0x4014) {
       this.dma.enableTransfer(data);
     } else if (address === 0x4016) {
@@ -210,60 +203,29 @@ export class Bus {
       this.strobe = strobe;
     } else if (address === 0x4017) {
       this.frameCounter.write(data, this.systemClock.isTimeToReadBus());
-      this.writes.push({address: address, data: data});     // The APU in the audio thread follows the same sequence
     } else if (address >= 0x4020) {     // Cartridge space, some mappers have registers low in it
       this.cartridge.writeByCPU(address, data, followsWrite);
       const soundWrite = this.cartridge.getMapper().soundWrite(address, data);
       if (soundWrite) {
         this.writes.push(soundWrite);     // For the channels in the audio thread
       }
-      if (this.dmcEnabled) {      // The write may have switched banks under a sample that is playing
-        const pages = this.changedDMCPages();
-        if (pages.length > 0) {
-          this.writes.push({address: 0x5001, pages: pages});
-        }
-      }
     }
   }
 
   /**
-   *  The DMC runs in the audio thread, which cannot read cartridge memory, so it keeps a copy. This returns the 8 KB
-   *  pages that have changed since they were last sent. Samples start in $C000-$FFFF and can wrap to $8000. Mappers
-   *  switch banks as small as 4 KB, so both halves of a page are checked.
-   *
-   *  @param checkRAM   also compare the contents of pages in cartridge RAM, which change without any bank switch
+   *  Tells the audio thread what the frame counter and ApuStatus did on this CPU cycle.
    */
-  changedDMCPages(checkRAM = false) {
-    const pages = [];
-    DMC_PAGES.forEach((address, i) => {
-      const low = this.dmcSource(address);
-      const high = this.dmcSource(address + 0x1000);
-      const switched = low !== this.dmcSources[2 * i] || high !== this.dmcSources[2 * i + 1];
-      if (!switched && !(checkRAM && (low < -1 || high < -1))) {
-        return;
-      }
-      this.dmcSources[2 * i] = low;
-      this.dmcSources[2 * i + 1] = high;
-      const bytes = new Uint8Array(0x2000);
-      for (let offset = 0; offset < bytes.length; offset++) {
-        bytes[offset] = this.cartridge.readByCPU(address + offset);   // Not a CPU read, the data bus is left alone
-      }
-      if (switched || bytes.some((byte, offset) => byte !== this.dmcPages[i][offset])) {
-        this.dmcPages[i] = bytes;
-        pages.push({address, bytes});
-      }
-    });
-    return pages;
-  }
-
-  /**
-   *  @returns {number}   where an address is read from: an offset in program ROM, -1 for nothing, or below -1 for an
-   *                      offset in cartridge RAM
-   */
-  dmcSource(address) {
-    const mapper = this.cartridge.getMapper();
-    const ramOffset = mapper.mapProgramRAM(address);
-    return ramOffset >= 0 ? -2 - ramOffset : mapper.mapReadByCPU(address);
+  reportToAudio() {
+    if (this.frameCounter.quarterFrame) {
+      this.writes.push({address: ApuEvent.FRAME, data: this.frameCounter.halfFrame});
+    }
+    if (this.apuStatus.activeChannels !== this.activeChannels) {
+      this.activeChannels = this.apuStatus.activeChannels;
+      this.writes.push({address: ApuEvent.CHANNELS, data: this.activeChannels});
+    }
+    if (this.apuStatus.startedSample >= 0) {
+      this.writes.push({address: ApuEvent.DMC_SAMPLE, data: this.apuStatus.startedSample});
+    }
   }
 
   reset() {
@@ -273,9 +235,7 @@ export class Bus {
     this.dma.reset();
     this.frameCounter.reset();
     this.apuStatus.reset();
-    this.dmcEnabled = false;
-    this.dmcSources = [];
-    this.dmcPages = [];
+    this.activeChannels = 0;
     this.stallCycles = 0;
     this.openBus = 0;
     this.strobe = false;

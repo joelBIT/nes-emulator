@@ -1,3 +1,4 @@
+import { ApuEvent } from "./events.js";
 import { Region } from "../region.js";
 import { SquareChannel } from "./channels/square.js";
 import { TriangleChannel } from "./channels/triangle.js";
@@ -16,9 +17,7 @@ import { Vrc7Audio } from "./channels/vrc7.js";
  * sounds, they need to be enabled. Channels are toggled on and off via port $4015.
  */
 export class APU {
-  frameClockCounter = new Uint32Array(1);   // Used to maintain the musical timing of the APU
   clockCounter = new Uint32Array(1);
-  fiveStep = false;                         // Sequence selected by bit 7 of $4017
   region = Region.NTSC;
 
   // The square channels' levels since the last output sample, see mixedOutputSample()
@@ -93,41 +92,20 @@ export class APU {
   }
 
   /**
-   * Half frame "beats" adjust the note lengths and frequency sweepers.
+   * Half frame "beats" adjust the frequency sweepers.
    */
   clockHalfFrame() {
-    this.squareChannel1.clockCounter();
-    this.squareChannel2.clockCounter();
-    this.noiseChannel.clockCounter();
     this.squareChannel1.clockSweeper();
     this.squareChannel2.clockSweeper();
-    this.triangleChannel.clockCounter();
   }
 
   /**
    * Runs at half the speed of the CPU clock. Thus, the PPU clock is 6 times faster than the APU clock.
    *
-   * Depending on the frame count, we set a flag to tell us where we are in the sequence. Essentially, changes
-   * to notes only occur at these intervals, meaning, in a way, this is responsible for ensuring musical time is maintained.
+   * The beats that change notes come from the frame counter next to the CPU, see ApuEvent.
    */
   clock() {
     if (this.clockCounter[0] % 6 === 0) {
-
-      this.frameClockCounter[0]++;
-      const step = this.frameClockCounter[0];
-      const {first, second, third, fourStep, fiveStep} = this.region.apuSteps;
-      const lastStep = this.fiveStep ? fiveStep : fourStep;
-
-      if (step === first || step === second || step === third || step === lastStep) {
-        this.clockQuarterFrame();
-      }
-      if (step === second || step === lastStep) {
-        this.clockHalfFrame();
-      }
-      if (step >= lastStep) {
-        this.frameClockCounter[0] = 0;
-      }
-
       this.squareChannel1.clock();
       this.square1Output = this.squareChannel1.getOutput();
 
@@ -142,17 +120,6 @@ export class APU {
 
       this.deltaModulationChannel.clock();
       this.dmcOutput = this.deltaModulationChannel.getOutput();
-
-
-      if (!this.squareChannel1.isEnabled()) {
-        this.square1Output = 0.0;
-      }
-      if (!this.squareChannel2.isEnabled()) {
-        this.square2Output = 0.0;
-      }
-      if (!this.noiseChannel.isEnabled()) {
-        this.noiseOutput = 0.0;
-      }
 
       this.square1Sum += this.square1Output;
       this.square2Sum += this.square2Output;
@@ -180,11 +147,7 @@ export class APU {
    * Unlike the Square channels, we have no control over the Triangle channel's volume or tone. The Triangle channel
    * is manipulated via ports $4008-$400B.
    */
-  write(address, data, pages) {
-    if (pages) {      // Cartridge memory for the DMC, sent ahead of a sample starting or after a bank switch
-      this.deltaModulationChannel.updateMemory(pages);
-    }
-
+  write(address, data) {
     if (address >= 0x4800 && address <= 0x487F) {      // The RAM of a Namco 163, with the submapper above the byte
       this.namco163.setSubmapper(data >> 8);
       this.namco163.write(address & 0x7F, data & 0xFF);
@@ -211,7 +174,6 @@ export class APU {
         this.squareChannel1.setHalt(data & 0x20);
         this.squareChannel1.setVolume(data & 0x0F);
         this.squareChannel1.disableEnvelope(data & 0x10);
-        this.squareChannel1.haltCounter(data & 0x20);
         break;
 
       case 0x4001:
@@ -226,9 +188,6 @@ export class APU {
         this.squareChannel1.setReloadValue(((data & 0x07) << 8) | (this.squareChannel1.getSequencerReload() & 0x00FF));
         this.squareChannel1.reloadTimer();
         this.squareChannel1.restartSequence();
-        if (this.squareChannel1.isEnabled()) {
-          this.squareChannel1.setCounter((data & 0xF8) >> 3);
-        }
         this.squareChannel1.startEnvelope();
         break;
 
@@ -245,7 +204,6 @@ export class APU {
         this.squareChannel2.setHalt(data & 0x20);
         this.squareChannel2.setVolume(data & 0x0F);
         this.squareChannel2.disableEnvelope(data & 0x10);
-        this.squareChannel2.haltCounter(data & 0x20);
         break;
 
       case 0x4005:
@@ -259,9 +217,6 @@ export class APU {
       case 0x4007:
         this.squareChannel2.setReloadValue(((data & 0x07) << 8) | (this.squareChannel2.getSequencerReload() & 0x00FF));
         this.squareChannel2.reloadTimer();
-        if (this.squareChannel2.isEnabled()) {
-          this.squareChannel2.setCounter((data & 0xF8) >> 3);
-        }
         this.squareChannel2.startEnvelope();
         this.squareChannel2.restartSequence();
         break;
@@ -288,9 +243,6 @@ export class APU {
         this.triangleChannel.setReloadValue(((data & 0x07) << 8) | (this.triangleChannel.getSequencerReload() & 0x00FF));
         this.triangleChannel.reloadTimer();
         this.triangleChannel.setSequence();   // Here?
-        if (this.triangleChannel.isEnabled()) {
-          this.triangleChannel.setCounter((data & 0xF8) >> 3);
-        }
         this.triangleChannel.setReloadLinear();
         break;
 
@@ -315,9 +267,6 @@ export class APU {
 
       case 0x400F:
         this.noiseChannel.startEnvelope();
-        if (this.noiseChannel.isEnabled()) {
-          this.noiseChannel.setCounter((data & 0xF8) >> 3);
-        }
         break;
 
 
@@ -329,8 +278,6 @@ export class APU {
                 */
 
       case 0x4010:
-        this.deltaModulationChannel.setIrqEnabled(data & 0x80);
-        this.deltaModulationChannel.setLoop(data & 0x40);
         this.deltaModulationChannel.setRateIndex(data & 0x0F);
         break;
 
@@ -338,58 +285,20 @@ export class APU {
         this.deltaModulationChannel.setLoadCounter(data & 0x7F);
         break;
 
-      case 0x4012:
-        this.deltaModulationChannel.setSampleAddress(data);
+      case ApuEvent.DMC_SAMPLE:
+        this.deltaModulationChannel.load(data);
         break;
 
-      case 0x4013:
-        this.deltaModulationChannel.setSampleLength(data);
+      case ApuEvent.CHANNELS:
+        this.squareChannel1.setActive((data & 0x01) !== 0);
+        this.squareChannel2.setActive((data & 0x02) !== 0);
+        this.triangleChannel.setActive((data & 0x04) !== 0);
+        this.noiseChannel.setActive((data & 0x08) !== 0);
         break;
 
-
-
-      /*
-         ***************************
-         | Enable/Disable Channels |
-         ***************************
-     */
-
-      case 0x4015:
-        this.squareChannel1.setEnable(data & 0x01);
-        this.squareChannel2.setEnable(data & 0x02);
-        this.triangleChannel.setEnable(data & 0x04);
-        this.noiseChannel.setEnable(data & 0x08);
-        this.deltaModulationChannel.setEnabled(data & 0x10);
-
-        this.deltaModulationChannel.clearInterrupt();
-
-        if (!this.squareChannel1.isEnabled()) {
-          this.squareChannel1.clearCounter();
-        }
-        if (!this.squareChannel2.isEnabled()) {
-          this.squareChannel2.clearCounter();
-        }
-        if (!this.triangleChannel.isEnabled()) {
-          this.triangleChannel.clearCounter();
-        }
-        if (!this.noiseChannel.isEnabled()) {
-          this.noiseChannel.clearCounter();
-        }
-        if (!this.deltaModulationChannel.isEnabled()) {
-          this.deltaModulationChannel.clearBytesRemaining();
-        } else {
-          if (!this.deltaModulationChannel.hasBytesRemaining()) {
-            this.deltaModulationChannel.restartSample();
-            this.deltaModulationChannel.setBytesRemaining();
-          }
-        }
-        break;
-
-      case 0x4017:      // Restarts the frame sequence. Selecting the 5-step sequence also clocks everything at once.
-        this.fiveStep = (data & 0x80) !== 0;
-        this.frameClockCounter[0] = 0;
-        if (this.fiveStep) {
-          this.clockQuarterFrame();
+      case ApuEvent.FRAME:
+        this.clockQuarterFrame();
+        if (data) {
           this.clockHalfFrame();
         }
         break;
@@ -451,9 +360,7 @@ export class APU {
     this.namco163.reset();
     this.vrc6.reset();
     this.vrc7.reset();
-    this.frameClockCounter[0] = 0x00000000;
     this.clockCounter[0] = 0x00000000;
-    this.fiveStep = false;
     this.square1Output = 0.0;
     this.square2Output = 0.0;
     this.square1Sum = this.square2Sum = this.summedClocks = 0;

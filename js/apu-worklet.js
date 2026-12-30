@@ -104,8 +104,8 @@ export class NesApuProcessor extends AudioWorkletProcessor {
 
   applyDueWrites() {
     while (this.queue.length > 0 && this.queue[0].due <= this.clocks) {
-      const {address, data, pages} = this.queue.shift();
-      this.apu.write(address, data, pages);
+      const {address, data} = this.queue.shift();
+      this.apu.write(address, data);
     }
   }
 

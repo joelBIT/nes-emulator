@@ -16,7 +16,7 @@ import { Sequencer } from "../sequencer.js";
  *
  */
 export class TriangleChannel {
-  enabled = false;
+  active = false;         // True while the length counter is above zero, as told by ApuStatus
   halted = false;         // Length counter halt / linear counter start
   reloadLinear = false;
 
@@ -24,17 +24,12 @@ export class TriangleChannel {
     0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF];
 
   linearCounter = new LengthCounter();    // gives the triangle shaped waveform.
-  lengthCounter = new LengthCounter();
   index = 0;
   sequencer = new Sequencer();
   linearCounterReloadValue = new Uint8Array(1);
 
   setSequence() {
     this.sequencer.setSequence();
-  }
-
-  clockCounter() {
-    this.lengthCounter.clock(this.enabled);
   }
 
   reloadTimer() {
@@ -49,29 +44,16 @@ export class TriangleChannel {
     return this.sequencer.getReloadValue();
   }
 
-  clearCounter() {
-    this.lengthCounter.clear();
-  }
-
-  setCounter(index) {
-    this.lengthCounter.setCounter(index);
-  }
-
   setLinearCounterReloadValue(value) {
     this.linearCounterReloadValue[0] = value;
   }
 
-  setEnable(enable) {
-    this.enabled = enable;
-  }
-
-  isEnabled() {
-    return this.enabled;
+  setActive(active) {
+    this.active = active;
   }
 
   setHalt(halt) {
     this.halted = halt;
-    this.lengthCounter.setHalt(halt);      // The same bit also stops the length counter
   }
 
   setReloadLinear() {
@@ -82,7 +64,7 @@ export class TriangleChannel {
     if (this.reloadLinear) {
       this.linearCounter.setCustomCounter(this.linearCounterReloadValue[0]);
     } else if (this.linearCounter.getCounter() > 0) {
-        this.linearCounter.clock(this.enabled);
+        this.linearCounter.clock(true);
     }
     if (!this.halted) {
       this.reloadLinear = false;
@@ -108,7 +90,7 @@ export class TriangleChannel {
       return;
     }
     this.sequencer.reloadTimer();
-    if (this.lengthCounter.getCounter() > 0 && this.linearCounter.getCounter() > 0) {
+    if (this.active && this.linearCounter.getCounter() > 0) {
       this.sequencer.setOutput(this.sequenceTable[this.index++]);      // 0 - 15, as the mixer expects
       if (this.sequencer.getReloadValue() < 2) {
         // ultrasonic
@@ -127,11 +109,10 @@ export class TriangleChannel {
 
   reset() {
     this.linearCounter.reset();
-    this.lengthCounter.reset();
     this.linearCounterReloadValue[0] = 0x00;
     this.index = 0;
     this.sequencer.reset();
-    this.enabled = false;
+    this.active = false;
     this.reloadLinear = false;
     this.halted = false;
   }

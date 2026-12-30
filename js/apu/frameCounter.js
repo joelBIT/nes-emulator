@@ -12,7 +12,8 @@ export class FrameCounter {
   inhibit = false;
   irq = false;                // The interrupt flag, which holds the IRQ line until it is cleared
   resetDelay = 0;             // Counts down to the restart that follows a $4017 write
-  halfFrame = false;          // True during the cycles that clock the length counters
+  quarterFrame = false;       // True during the cycles that clock the envelopes and the linear counter
+  halfFrame = false;          // True during those that also clock the length counters and sweeps
 
   setRegion(region) {
     this.region = region;
@@ -24,13 +25,15 @@ export class FrameCounter {
   clock() {
     if (this.resetDelay > 0 && --this.resetDelay === 0) {
       this.counter = 0;
-      this.halfFrame = this.fiveStep;       // Selecting the 5-step sequence also clocks the length counters
+      this.quarterFrame = this.halfFrame = this.fiveStep;     // Selecting the 5-step sequence also clocks everything
       return;
     }
 
     this.counter++;
     const period = this.fiveStep ? this.region.fiveStepPeriod : this.region.fourStepPeriod;
     this.halfFrame = this.counter === this.region.halfFrame || this.counter === period - 1;
+    const [first, third] = this.region.quarterFrames;
+    this.quarterFrame = this.halfFrame || this.counter === first || this.counter === third;
     if (!this.fiveStep && !this.inhibit && this.counter >= this.region.fourStepPeriod - 2) {
       this.irq = true;        // Set on three cycles in a row at the end of the sequence
     }
@@ -65,6 +68,6 @@ export class FrameCounter {
     this.counter = 0;
     this.fiveStep = this.inhibit = this.irq = false;
     this.resetDelay = 0;
-    this.halfFrame = false;
+    this.quarterFrame = this.halfFrame = false;
   }
 }
