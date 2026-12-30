@@ -22,7 +22,7 @@ export class MapperSixtyNine extends Mapper {
   programRamEnabled = false;
   programRamSelected = false;   // If false, program ROM is selected
   programRamBank = 0;
-  programMemoryMask = 0x0F;
+  PROGRAM_BANK_MASK = 0x3F;     // Bank numbers have six bits, enough for 512 KB
 
   ppuCycles = 0;
   irqEnabled = false;
@@ -54,7 +54,7 @@ export class MapperSixtyNine extends Mapper {
       if (this.programRamSelected) {
         return -1;      // RAM selected but disabled: nothing is mapped, so there is no ROM address
       }
-      return (this.programRamBank & this.programMemoryMask) * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
+      return (this.programRamBank & this.PROGRAM_BANK_MASK) * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
     }
 
     if (address >= 0x8000 && address <= 0x9FFF) {
@@ -113,13 +113,13 @@ export class MapperSixtyNine extends Mapper {
           this.programRamBank = data & 0x3F;
           break;
         case 0x9:
-          this.programBank[0] = data & this.programMemoryMask;
+          this.programBank[0] = data & this.PROGRAM_BANK_MASK;
           break;
         case 0xA:
-          this.programBank[1] = data & this.programMemoryMask;
+          this.programBank[1] = data & this.PROGRAM_BANK_MASK;
           break;
         case 0xB:
-          this.programBank[2] = data & this.programMemoryMask;
+          this.programBank[2] = data & this.PROGRAM_BANK_MASK;
           break;
         case 0xC:
           switch (data & 0x03) {
@@ -242,7 +242,6 @@ export class MapperSixtyNine extends Mapper {
 
     this.programRamEnabled = false;
     this.programRamSelected = false;   // If false, program ROM is selected
-    this.programMemoryMask = this.programBanks === 16 ? 0x1F : 0x0F;
     this.programRamBank = 0;
     this.mirrorMode = Mirror.HARDWARE;
   }

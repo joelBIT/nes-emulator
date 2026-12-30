@@ -4,7 +4,7 @@ import { Mapper } from "./mapper.js";
 /**
  * Mapper 1 is used to designate the SxROM boardset, all of which use Nintendo's MMC1.
  *
- * CPU $6000-$7FFF: 8 KB PRG RAM bank, (optional)
+ * CPU $6000-$7FFF: 8 KB PRG RAM bank, (optional), switchable on boards with 16 or 32 KB
  * CPU $8000-$BFFF: 16 KB PRG ROM bank, either switchable or fixed to the first bank
  * CPU $C000-$FFFF: 16 KB PRG ROM bank, either fixed to the last bank or switchable
  * PPU $0000-$0FFF: 4 KB switchable CHR bank
@@ -67,6 +67,18 @@ export class MapperOne extends Mapper {
     }
     const last = half | (Math.min(this.programBanks, 16) - 1);
     return (upper ? last : bank) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
+  }
+
+  /**
+   * Boards with CHR RAM have no use for bits 2 and 3 of the first character register as CHR bank bits, so those with
+   * more than 8 KB of PRG RAM (SOROM and SXROM) select its 8 KB bank with them.
+   */
+  mapProgramRAM(address) {
+    if (this.characterBanks > 0 || address >= 0x8000) {
+      return -1;
+    }
+    const bank = (this.characterRegister[0] >> 2) & 0x03;
+    return bank * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
   }
 
   /**

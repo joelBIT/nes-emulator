@@ -201,6 +201,9 @@ export class Cartridge {
         break;
       case 1:
         this.mapper = new MapperOne(this.programBanks, this.characterBanks);
+        if (this.characterBanks === 0) {
+          this.programRAM = new ProgramRAM(0x8000);     // Boards with CHR RAM have up to 32 KB
+        }
         break;
       case 2:
         this.mapper = new MapperTwo(this.programBanks, this.characterBanks);

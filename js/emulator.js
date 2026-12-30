@@ -40,24 +40,28 @@ async function saveProgress() {
 }
 
 /**
- * Called once per screen refresh. Elapsed time, not the refresh rate, decides whether a frame is emulated. At most one
- * frame is run per refresh, so every frame is shown (many games flicker sprites on alternate frames) and sound writes
- * do not arrive in bursts.
+ * Called once per screen refresh. Elapsed time, not the refresh rate, decides how many frames are emulated. A refresh
+ * that comes on time for a 60 Hz screen or faster gets at most one, so every frame is shown (many games flicker sprites
+ * on alternate frames). A later one may get two, of which only the last is seen, so that a slower screen does not slow
+ * the game down. This gives full speed down to 30 refreshes per second.
  *
  * @param now   timestamp in milliseconds given by requestAnimationFrame
  */
 function tick(now) {
-  owed += now - (lastTime ?? now);
+  const elapsed = now - (lastTime ?? now);
+  owed += elapsed;
   lastTime = now;
-  if (owed >= FRAME_DURATION - TIMING_SLACK) {
+  const maxFrames = elapsed > FRAME_DURATION + TIMING_SLACK ? 2 : 1;
+  for (let frames = 0; frames < maxFrames && owed >= FRAME_DURATION - TIMING_SLACK; frames++) {
     try {
       runFrame();
     } catch (error) {
       stopGame(error);
       return;           // No further frames are requested
     }
-    owed = Math.min(owed - FRAME_DURATION, FRAME_DURATION);    // Forget older debt instead of fast-forwarding
+    owed -= FRAME_DURATION;
   }
+  owed = Math.min(owed, FRAME_DURATION);    // Forget older debt instead of fast-forwarding
   animationFrameID = requestAnimationFrame(tick);
 }
 
@@ -104,7 +108,11 @@ async function loadGame(rom) {
     try {
       const saved = await readSave(key);
       if (saved) {
-        cartridge.programRAM.data.set(saved);
+        const {data} = cartridge.programRAM;
+        // A save smaller than the RAM, from when the game was given less of it, is repeated in every bank
+        for (let offset = 0; offset < data.length; offset += saved.length) {
+          data.set(saved, offset);
+        }
       }
       newBattery = {key, ram: cartridge.programRAM};
     } catch (error) {
