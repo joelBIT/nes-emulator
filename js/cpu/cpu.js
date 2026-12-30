@@ -13,7 +13,7 @@ import { StatusRegister } from "./registers/statusRegister.js";
  * 16-bit Address Space and 8-bit Data Space. The CPU communicates with a Bus.
  */
 // Operations that take an extra cycle when indexed addressing crosses a page (writes always take the longer time)
-const PAGE_CROSS_OPERATIONS = new Set(['ADC', 'AND', 'CMP', 'EOR', 'LAX', 'LDA', 'LDX', 'LDY', 'NOP', 'ORA', 'SBC']);
+const PAGE_CROSS_OPERATIONS = new Set(['ADC', 'AND', 'CMP', 'EOR', 'LAS', 'LAX', 'LDA', 'LDX', 'LDY', 'NOP', 'ORA', 'SBC']);
 
 const BRANCHES = new Set(['BCC', 'BCS', 'BEQ', 'BMI', 'BNE', 'BPL', 'BVC', 'BVS']);
 
@@ -490,17 +490,35 @@ class CPU {
    */
   ADC() {
     this.fetch();
-    this.tempValue.set(this.accumulator.get() + this.fetched.get() + this.statusRegister.getFlag(Flags.C));
-
-    this.tempValue.get() > 255 ? this.statusRegister.setFlag(Flags.C) : this.statusRegister.clearFlag(Flags.C);
-    (this.tempValue.get() & 0x00FF) === 0x00 ? this.statusRegister.setFlag(Flags.Z) : this.statusRegister.clearFlag(Flags.Z);
-
-    (~(this.accumulator.get() ^ this.fetched.get()) & (this.accumulator.get() ^ this.tempValue.get())) & 0x0080 ? this.statusRegister.setFlag(Flags.V) : this.statusRegister.clearFlag(Flags.V);
-
-    this.tempValue.get() & 0x80 ? this.statusRegister.setFlag(Flags.N) : this.statusRegister.clearFlag(Flags.N);
-    this.accumulator.set(this.tempValue.get() & 0x00FF);
+    this.addWithCarry(this.fetched.get());
 
     return 1;
+  }
+
+  /**
+   *  Adds a value and the Carry flag to the Accumulator. A subtraction is the same as adding the inverted value.
+   */
+  addWithCarry(value) {
+    this.tempValue.set(this.accumulator.get() + value + this.statusRegister.getFlag(Flags.C));
+
+    this.tempValue.get() > 255 ? this.statusRegister.setFlag(Flags.C) : this.statusRegister.clearFlag(Flags.C);
+    (~(this.accumulator.get() ^ value) & (this.accumulator.get() ^ this.tempValue.get())) & 0x0080 ? this.statusRegister.setFlag(Flags.V) : this.statusRegister.clearFlag(Flags.V);
+
+    this.setAccumulator(this.tempValue.get() & 0x00FF);
+  }
+
+  setZeroAndNegative(value) {
+    (value & 0xFF) === 0 ? this.statusRegister.setFlag(Flags.Z) : this.statusRegister.clearFlag(Flags.Z);
+    value & 0x80 ? this.statusRegister.setFlag(Flags.N) : this.statusRegister.clearFlag(Flags.N);
+  }
+
+  setAccumulator(value) {
+    this.accumulator.set(value);
+    this.setZeroAndNegative(value);
+  }
+
+  setCarry(value) {
+    value ? this.statusRegister.setFlag(Flags.C) : this.statusRegister.clearFlag(Flags.C);
   }
 
   /**
@@ -1100,13 +1118,7 @@ class CPU {
    */
   SBC() {
     this.fetch();
-
-    this.tempValue.set(this.accumulator.get() + (this.fetched.get() ^ 0x00FF) + this.statusRegister.getFlag(Flags.C));
-    this.tempValue.get() & 0xFF00 ? this.statusRegister.setFlag(Flags.C) : this.statusRegister.clearFlag(Flags.C);
-    (this.tempValue.get() & 0x00FF) === 0 ? this.statusRegister.setFlag(Flags.Z) : this.statusRegister.clearFlag(Flags.Z);
-    ((this.tempValue.get() ^ this.accumulator.get()) & (this.tempValue.get() ^ (this.fetched.get() ^ 0x00FF)) & 0x0080) ? this.statusRegister.setFlag(Flags.V) : this.statusRegister.clearFlag(Flags.V);
-    this.tempValue.get() & 0x0080 ? this.statusRegister.setFlag(Flags.N) : this.statusRegister.clearFlag(Flags.N);
-    this.accumulator.set(this.tempValue.get() & 0x00FF);
+    this.addWithCarry(this.fetched.get() ^ 0x00FF);
 
     return 1;
   }
@@ -1230,8 +1242,264 @@ class CPU {
     return 0;
   }
 
+  /*
+  =============================
+  |   Unofficial operations   |
+  =============================
+   Side effects of how the 6502 decodes opcodes, mostly two official operations carried out at once. Some games and
+   homebrew rely on them.
+   */
+
   /**
-   * XXX   Capture Illegal Operation Codes
+   * SLO   Shift memory left, then OR it into the Accumulator
+   */
+  SLO() {
+    this.fetch();
+
+    const result = (this.fetched.get() << 1) & 0xFF;
+    this.setCarry(this.fetched.get() & 0x80);
+    this.writeModified(result);
+    this.setAccumulator(this.accumulator.get() | result);
+
+    return 0;
+  }
+
+  /**
+   * RLA   Rotate memory left, then AND it into the Accumulator
+   */
+  RLA() {
+    this.fetch();
+
+    const result = ((this.fetched.get() << 1) | this.statusRegister.getFlag(Flags.C)) & 0xFF;
+    this.setCarry(this.fetched.get() & 0x80);
+    this.writeModified(result);
+    this.setAccumulator(this.accumulator.get() & result);
+
+    return 0;
+  }
+
+  /**
+   * SRE   Shift memory right, then exclusive-OR it into the Accumulator
+   */
+  SRE() {
+    this.fetch();
+
+    const result = this.fetched.get() >> 1;
+    this.setCarry(this.fetched.get() & 0x01);
+    this.writeModified(result);
+    this.setAccumulator(this.accumulator.get() ^ result);
+
+    return 0;
+  }
+
+  /**
+   * RRA   Rotate memory right, then add it to the Accumulator, with the bit rotated out as the carry
+   */
+  RRA() {
+    this.fetch();
+
+    const result = (this.statusRegister.getFlag(Flags.C) << 7) | (this.fetched.get() >> 1);
+    this.setCarry(this.fetched.get() & 0x01);
+    this.writeModified(result);
+    this.addWithCarry(result);
+
+    return 0;
+  }
+
+  /**
+   * DCP   Decrement memory, then compare it with the Accumulator
+   */
+  DCP() {
+    this.fetch();
+
+    const result = (this.fetched.get() - 1) & 0xFF;
+    this.writeModified(result);
+    this.setCarry(this.accumulator.get() >= result);
+    this.setZeroAndNegative(this.accumulator.get() - result);
+
+    return 0;
+  }
+
+  /**
+   * ISC   Increment memory, then subtract it from the Accumulator
+   */
+  ISC() {
+    this.fetch();
+
+    const result = (this.fetched.get() + 1) & 0xFF;
+    this.writeModified(result);
+    this.addWithCarry(result ^ 0xFF);
+
+    return 0;
+  }
+
+  /**
+   * SAX   Store the Accumulator AND Register X. No flags change.
+   */
+  SAX() {
+    this.write(this.absoluteAddress.get(), this.accumulator.get() & this.registerX.get());
+
+    return 0;
+  }
+
+  /**
+   * LAX   Load both the Accumulator and Register X with Memory
+   */
+  LAX() {
+    this.fetch();
+
+    this.registerX.set(this.fetched.get());
+    this.setAccumulator(this.fetched.get());
+
+    return 1;
+  }
+
+  /**
+   * ANC   AND, with the Negative flag copied to Carry
+   */
+  ANC() {
+    this.fetch();
+
+    this.setAccumulator(this.accumulator.get() & this.fetched.get());
+    this.setCarry(this.accumulator.get() & 0x80);
+
+    return 0;
+  }
+
+  /**
+   * ALR   AND, then shift the Accumulator right
+   */
+  ALR() {
+    this.fetch();
+
+    const value = this.accumulator.get() & this.fetched.get();
+    this.setCarry(value & 0x01);
+    this.setAccumulator(value >> 1);
+
+    return 0;
+  }
+
+  /**
+   * ARR   AND, then rotate the Accumulator right. Carry and Overflow come from bits 6 and 5 of the result.
+   */
+  ARR() {
+    this.fetch();
+
+    const value = this.accumulator.get() & this.fetched.get();
+    this.setAccumulator((this.statusRegister.getFlag(Flags.C) << 7) | (value >> 1));
+    this.setCarry(this.accumulator.get() & 0x40);
+    ((this.accumulator.get() >> 6) ^ (this.accumulator.get() >> 5)) & 0x01 ? this.statusRegister.setFlag(Flags.V) : this.statusRegister.clearFlag(Flags.V);
+
+    return 0;
+  }
+
+  /**
+   * XAA   Register X AND the operand, into the Accumulator. Unstable on real hardware, the old value of the Accumulator
+   *       is left out here.
+   */
+  XAA() {
+    this.fetch();
+    this.setAccumulator(this.registerX.get() & this.fetched.get());
+
+    return 0;
+  }
+
+  /**
+   * LXA   Load the operand into the Accumulator and Register X. Unstable on real hardware.
+   */
+  LXA() {
+    this.fetch();
+
+    this.registerX.set(this.fetched.get());
+    this.setAccumulator(this.fetched.get());
+
+    return 0;
+  }
+
+  /**
+   * AXS   Subtract the operand from (Accumulator AND Register X) without borrow, into Register X
+   */
+  AXS() {
+    this.fetch();
+
+    const value = this.accumulator.get() & this.registerX.get();
+    this.setCarry(value >= this.fetched.get());
+    this.registerX.set(value - this.fetched.get());
+    this.setZeroAndNegative(this.registerX.get());
+
+    return 0;
+  }
+
+  /**
+   * LAS   Memory AND the Stack Pointer, into the Accumulator, Register X and the Stack Pointer
+   */
+  LAS() {
+    this.fetch();
+
+    const value = this.fetched.get() & this.stackPointer.get();
+    this.stackPointer.set(value);
+    this.registerX.set(value);
+    this.setAccumulator(value);
+
+    return 1;
+  }
+
+  /**
+   * AHX   Store the Accumulator AND Register X, see storeAndHighByte()
+   */
+  AHX() {
+    this.storeAndHighByte(this.accumulator.get() & this.registerX.get(), this.registerY.get());
+
+    return 0;
+  }
+
+  /**
+   * TAS   Put the Accumulator AND Register X in the Stack Pointer, then store it like AHX
+   */
+  TAS() {
+    this.stackPointer.set(this.accumulator.get() & this.registerX.get());
+    this.storeAndHighByte(this.stackPointer.get(), this.registerY.get());
+
+    return 0;
+  }
+
+  /**
+   * SHY   Store Register Y, see storeAndHighByte()
+   */
+  SHY() {
+    this.storeAndHighByte(this.registerY.get(), this.registerX.get());
+
+    return 0;
+  }
+
+  /**
+   * SHX   Store Register X, see storeAndHighByte()
+   */
+  SHX() {
+    this.storeAndHighByte(this.registerX.get(), this.registerY.get());
+
+    return 0;
+  }
+
+  /**
+   *  The unstable stores AND the value with the high byte of the address before indexing, plus one. When the index
+   *  crosses a page, that result also replaces the high byte of the address written to.
+   *
+   * @param value     the value of the register being stored
+   * @param index     the value of the index register used by the addressing mode
+   */
+  storeAndHighByte(value, index) {
+    let address = this.absoluteAddress.get();
+    const base = (address - index) & 0xFFFF;
+    const data = value & ((base >> 8) + 1) & 0xFF;
+    if ((base & 0xFF00) !== (address & 0xFF00)) {
+      address = (data << 8) | (address & 0x00FF);
+    }
+    this.write(address, data);
+  }
+
+  /**
+   * XXX   The opcodes that lock up a real 6502. They do nothing here.
    */
   XXX() {
     return 0;

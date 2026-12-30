@@ -13,6 +13,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 
  💻 <b>CPU</b>
   - All official instructions are implemented
+  - The unofficial instructions are implemented, except those that lock up the CPU
   - nestest passes
   - NEStress CPU test passes
   - NES 6502 Timing test passes
