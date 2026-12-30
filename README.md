@@ -71,7 +71,15 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 
 :musical_note:  <b>APU</b>
   - All five channels (Square1, Square2, Triangle, Noise, DMC) are implemented
-  - The APU needs some polishing but sounds decent most of the time
+  - apu_test passes
+    - 1-len_ctr.nes :heavy_check_mark:
+    - 2-len_table.nes :heavy_check_mark:
+    - 3-irq_flag.nes :heavy_check_mark:
+    - 4-jitter.nes :heavy_check_mark:
+    - 5-len_timing.nes :heavy_check_mark:
+    - 6-irq_flag_timing.nes :heavy_check_mark:
+    - 7-dmc_basics.nes :heavy_check_mark:
+    - 8-dmc_rates.nes :heavy_check_mark:
 
 <br><br>
 
