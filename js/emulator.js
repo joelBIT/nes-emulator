@@ -117,6 +117,7 @@ async function loadGame(rom) {
         for (let offset = 0; offset < data.length; offset += saved.length) {
           data.set(saved, offset);
         }
+        cartridge.loadTrainer();      // The save replaced it
       }
       newBattery = {key, ram: cartridge.programRAM};
     } catch (error) {

@@ -33,6 +33,7 @@ export class Cartridge {
   programROM;
   characterROM;
   programRAM = new ProgramRAM();
+  trainer;                // 512 bytes of code that a few dumps carry, undefined for the rest
   characterRAM = new CharacterRAM();
   mapper;
 
@@ -47,7 +48,8 @@ export class Cartridge {
     let index = this.HEADER_BYTES;
 
     if (this.header.hasTrainer()) {
-      index += this.TRAINER_BYTES;   // If a "trainer" exists we read past it
+      this.trainer = cartridge.slice(index, index + this.TRAINER_BYTES);
+      index += this.TRAINER_BYTES;
     }
 
     // More data than the header announces is let through, some dumps have extra bytes at the end
@@ -68,6 +70,17 @@ export class Cartridge {
     this.setCharacterROM(cartridge, index);
 
     this.setMapper();
+    this.loadTrainer();       // After the mapper, which decides how much program RAM there is
+  }
+
+  /**
+   * Puts the trainer, if there is one, at $7000-$71FF in the program RAM. Needs doing again if the whole RAM is
+   * replaced, as when a saved game is restored.
+   */
+  loadTrainer() {
+    if (this.trainer) {
+      this.programRAM.data.set(this.trainer, 0x1000);     // $7000 within the first 8 KB bank
+    }
   }
 
   /**
