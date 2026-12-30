@@ -151,6 +151,7 @@ async function loadGame(rom) {
   owed = 0;
   refreshInterval = frameDuration;
   animationFrameID = requestAnimationFrame(tick);
+  postMessage({event: 'started'});      // The page gives the keys to the game from here on
 }
 
 /**

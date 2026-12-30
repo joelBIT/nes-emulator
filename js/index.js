@@ -77,13 +77,20 @@ if (audioContext.audioWorklet) {
 }
 
 /**
- * Messages from the emulator are either errors to show the player or writes to pass on to the APU. The handler is set
- * up straight away, so that an error is not missed while the audio is still loading.
+ * Messages from the emulator say that a game has started, give an error to show the player, or carry writes to pass on
+ * to the APU. The handler is set up straight away, so that an error is not missed while the audio is still loading.
  */
 worker.onmessage = function(message) {
+  if (message.data.event === 'started') {
+    gameStarted = true;
+    return;
+  }
   if (message.data.event === 'error') {
     alert(message.data.message);
     document.getElementById("nesfile").value = '';   // The file was not loaded, so its name is not shown
+    if (!gameStarted && downloadedRom) {
+      startButton.classList.remove('hidden');       // Picking the file hid it
+    }
     return;
   }
   if (apuBacklog === null) {
@@ -178,7 +185,6 @@ document.addEventListener('visibilitychange', () => {
 function readFile(event) {
   try {
     worker.postMessage({event: 'readFile', data: event.target.result});
-    gameStarted = true;
     audioContext.resume();
   } catch (e) {
     console.log(e);
@@ -420,9 +426,8 @@ async function getRom() {
       if (!response.ok) {
         throw new Error(`Could not download the game (HTTP ${response.status})`);
       }
-      const rom = new Uint8Array(await response.arrayBuffer());     // Waits for the whole file
+      downloadedRom = new Uint8Array(await response.arrayBuffer());     // Waits for the whole file
       if (!document.getElementById("nesfile").files.length) {       // The player may have picked a file meanwhile
-        downloadedRom = rom;
         startButton.classList.remove('hidden');
       }
     } catch (error) {
@@ -437,6 +442,6 @@ startButton.addEventListener('click', () => {
   audioContext.resume();
   sendControllerConfiguration();
   worker.postMessage({ event: 'readFile', data: downloadedRom });
-  gameStarted = true;
+  downloadedRom = null;       // Not offered again, also if it turns out to be damaged
   startButton.classList.add('hidden');
 });
