@@ -589,6 +589,9 @@ class PPU {
       return this.cartridge.readByPPU(address);
     } else if (address >= 0x2000 && address <= 0x3EFF) {
       address &= 0x0FFF;
+      if (this.cartridge.getMapper().hasCharacterNameTables()) {
+        return this.cartridge.readNameTableByPPU(address);
+      }
       return this.nameTables.read(address, this.cartridge.getMirror());
     } else if (address >= 0x3F00 && address <= 0x3FFF) {
       address &= 0x001F;
@@ -612,7 +615,9 @@ class PPU {
       this.cartridge.writeByPPU(address, data);
     } else if (address >= 0x2000 && address <= 0x3EFF) {
       address &= 0x0FFF;
-      this.nameTables.write(address, data, this.cartridge.getMirror());
+      if (!this.cartridge.getMapper().hasCharacterNameTables()) {      // CHR ROM cannot be written
+        this.nameTables.write(address, data, this.cartridge.getMirror());
+      }
     } else if (address >= 0x3F00 && address <= 0x3FFF) {
       address &= 0x001F;
       if (address === 0x0010) {

@@ -110,6 +110,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 7: AxROM
       - Mapper 9: MMC2
       - Mapper 66: GxROM
+      - Mapper 68: Sunsoft-4
       - Mapper 69: JxROM
 
 <br><br>

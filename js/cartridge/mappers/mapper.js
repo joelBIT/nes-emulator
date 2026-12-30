@@ -21,6 +21,7 @@ export class Mapper {
   programBanks;
   characterBanks;
   ONE_KILOBYTE_BANK = 0x400;
+  TWO_KILOBYTES_BANK = 0x800;
   FOUR_KILOBYTES_BANK = 0x1000;
   EIGHT_KILOBYTES_BANK = 0x2000;
   SIXTEEN_KILOBYTES_BANK = 0x4000;
@@ -77,6 +78,20 @@ export class Mapper {
 
   hasCharacterBanks() {
     return this.characterBanks > 0;
+  }
+
+  /**
+   * @returns {boolean} true if the nametables are currently read from CHR ROM instead of the console's memory
+   */
+  hasCharacterNameTables() {
+    return false;
+  }
+
+  /**
+   * Where in CHR ROM a nametable address ends up. Only used while hasCharacterNameTables() is true.
+   */
+  mapNameTableByPPU(address) {
+    return 0x00;
   }
 
   reset() {

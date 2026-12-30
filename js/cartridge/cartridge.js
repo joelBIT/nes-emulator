@@ -13,6 +13,7 @@ import { ProgramRAM } from "./memory/ProgramRAM.js";
 import { CharacterRAM } from "./memory/characterRAM.js";
 import { MapperSixtyNine } from "./mappers/mapper69.js";
 import { MapperNine } from "./mappers/mapper9.js";
+import { MapperSixtyEight } from "./mappers/mapper68.js";
 
 /**
  * A Cartridge contains game code and data, i.e., Program Rom, Mapper and an 8-kilobyte Pattern table. An NES cartridge
@@ -125,6 +126,16 @@ export class Cartridge {
     }
   }
 
+  /**
+   * A nametable read made by the PPU on a cartridge that currently provides the nametables from its CHR ROM.
+   *
+   * @param address       the address within the four nametables, 0x000 - 0xFFF
+   * @returns {number}    the data read from CHR ROM
+   */
+  readNameTableByPPU(address) {
+    return this.characterROM.read(this.mapper.mapNameTableByPPU(address));
+  }
+
   getMirror() {
     if (Object.is(Mirror.FOUR_SCREEN, this.mirror)) {
       return this.mirror;       // Wired on the board, the mapper's mirroring setting has no effect
@@ -179,7 +190,6 @@ export class Cartridge {
         this.mapper = new MapperThree(this.programBanks, this.characterBanks);
         break;
       case 4:
-      case 68:    // This is to deal with that Shadowgate is mapper 4 while the Shadowgate ROMS indicate mapper 68
         this.mapper = new MapperFour(this.programBanks, this.characterBanks);
         break;
       case 7:
@@ -190,6 +200,9 @@ export class Cartridge {
         break;
       case 66:
         this.mapper = new MapperSixtySix(this.programBanks, this.characterBanks);
+        break;
+      case 68:
+        this.mapper = new MapperSixtyEight(this.programBanks, this.characterBanks);
         break;
       case 69:
         this.mapper = new MapperSixtyNine(this.programBanks, this.characterBanks);
