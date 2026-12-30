@@ -241,6 +241,7 @@ export class Bus {
     this.stallCycles = 0;
     this.openBus = 0;
     this.strobe = false;
+    this.controllerState.fill(0);     // Otherwise what the last game had not read out is left for the next one
     this.cpuCycle = 0;
     for (let i = 0; i < this.controllers.length; i++) {
       this.controllers[i].reset();
