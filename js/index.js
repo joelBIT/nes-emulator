@@ -85,10 +85,20 @@ window.addEventListener("keydown", keyDownEventLogger);
 // A key let go while the window is out of focus sends no keyup, so every button is released when focus is lost
 window.addEventListener("blur", () => worker.postMessage({ event: 'releaseAll' }));
 
-// Saves battery-backed progress at once when the page is hidden, closed or reloaded
+let resumeAudioWhenShown = false;     // True if there was sound to bring back when the page was hidden
+
+/**
+ * A hidden page gets no animation frames, so the emulator stands still, but the audio thread would carry on playing the
+ * notes it was last given. The audio is therefore suspended along with it. Battery-backed progress is also saved at once
+ * when the page is hidden, closed or reloaded.
+ */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     worker.postMessage({ event: 'save' });
+    resumeAudioWhenShown ||= audioContext.state === 'running';
+    audioContext.suspend();
+  } else if (resumeAudioWhenShown) {
+    audioContext.resume();
   }
 });
 
