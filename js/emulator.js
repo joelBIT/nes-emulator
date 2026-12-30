@@ -85,6 +85,10 @@ self.onmessage = function(message) {
     case 'keydown':
       keyDown(message.data.value);
       break;
+    case 'releaseAll':
+      controller1.reset();
+      controller2.reset();
+      break;
     default:
       break;
   }

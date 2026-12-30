@@ -82,6 +82,9 @@ const keyDownEventLogger = function(event) {
 window.addEventListener("keyup", keyUpEventLogger);
 window.addEventListener("keydown", keyDownEventLogger);
 
+// A key let go while the window is out of focus sends no keyup, so every button is released when focus is lost
+window.addEventListener("blur", () => worker.postMessage({ event: 'releaseAll' }));
+
 /**
  * |**************|
  * | Read NES ROM |
