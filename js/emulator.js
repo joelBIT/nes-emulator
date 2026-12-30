@@ -50,7 +50,12 @@ function tick(now) {
   owed += now - (lastTime ?? now);
   lastTime = now;
   if (owed >= FRAME_DURATION - TIMING_SLACK) {
-    runFrame();
+    try {
+      runFrame();
+    } catch (error) {
+      stopGame(error);
+      return;           // No further frames are requested
+    }
     owed = Math.min(owed - FRAME_DURATION, FRAME_DURATION);    // Forget older debt instead of fast-forwarding
   }
   animationFrameID = requestAnimationFrame(tick);
@@ -66,6 +71,15 @@ function runFrame() {
   } while (!ppu.isFrameCompleted());
   ppu.frameComplete = false;
   postMessage({writes, end: bus.cpuCycle});     // To the APU via the main thread, also when there are no writes
+}
+
+/**
+ * Tells the player that the running game cannot go on. Another game can be loaded afterwards.
+ */
+function stopGame(error) {
+  console.error(error);
+  postMessage({address: 0x5000, data: 'reset'});      // Silences the notes the APU was last given
+  postMessage({event: 'error', message: `The game stopped because of an error: ${error.message ?? error}`});
 }
 
 /**

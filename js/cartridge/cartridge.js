@@ -48,6 +48,13 @@ export class Cartridge {
       index += this.TRAINER_BYTES;   // If a "trainer" exists we read past it
     }
 
+    // More data than the header announces is let through, some dumps have extra bytes at the end
+    const size = index + this.header.getProgramChunks() * this.SIXTEEN_KILOBYTES
+      + this.header.getCharacterChunks() * this.EIGHT_KILOBYTES;
+    if (this.header.getProgramChunks() === 0 || cartridge.length < size) {
+      throw 'The ROM file is incomplete or damaged';
+    }
+
     this.mirror = this.header.getMirrorMode();
     this.hasBattery = this.header.hasBattery();
 
