@@ -67,6 +67,8 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
   - 03-timing.nes :heavy_check_mark:
   - 04-obscure.nes :heavy_check_mark:
   - 05-emulator.nes :heavy_check_mark:
+-  ppu_read_buffer test passes
+-  ppu_open_bus test passes
   
 <br><br>
 
