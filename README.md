@@ -120,6 +120,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 
  <b><img width="20" height="20" alt="image" src="https://github.com/user-attachments/assets/f84d151a-cfbc-4422-9f61-72a9ea307bdb" />Cartridge</b>
   - Most of the available NES games can be played on this emulator
+  - battery-backed SRAM chip supported
   - Implemented mappers are:
       - Mapper 0: NROM
       - Mapper 1: MMC1
