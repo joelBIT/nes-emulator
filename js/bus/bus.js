@@ -121,11 +121,13 @@ export class Bus {
       return this.apuStatus.readStatus() | this.frameCounter.readStatus();
     } else if (address === 0x4016) {
       const data = (this.controllerState[this.CONTROLLER_1] & 0x80) >> 7;
-      this.controllerState[this.CONTROLLER_1] <<= 1;      // Read out the MSB of the controller status word
+      // Read out the MSB of the controller status word. Ones are shifted in, so reads after the eighth return 1
+      this.controllerState[this.CONTROLLER_1] = (this.controllerState[this.CONTROLLER_1] << 1) | 1;
       return data;
     } else if (address === 0x4017) {
       const data = (this.controllerState[this.CONTROLLER_2] & 0x80) >> 7;
-      this.controllerState[this.CONTROLLER_2] <<= 1;      // Read out the MSB of the controller status word
+      // Read out the MSB of the controller status word. Ones are shifted in, so reads after the eighth return 1
+      this.controllerState[this.CONTROLLER_2] = (this.controllerState[this.CONTROLLER_2] << 1) | 1;
       return data;
     } else if (address >= 0x6000) {
       return this.cartridge.readByCPU(address);
