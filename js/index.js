@@ -77,17 +77,21 @@ if (audioContext.audioWorklet) {
 }
 
 /**
- * Messages from the emulator say that a game has started, give an error to show the player, or carry writes to pass on
- * to the APU. The handler is set up straight away, so that an error is not missed while the audio is still loading.
+ * Messages from the emulator say that a game has started or stopped, give an error to show the player, or carry writes to
+ * pass on to the APU. The handler is set up straight away, so that an error is not missed while the audio is still loading.
  */
 worker.onmessage = function(message) {
   if (message.data.event === 'started') {
     gameStarted = true;
     return;
   }
+  if (message.data.event === 'stopped') {
+    gameStarted = false;
+    return;
+  }
   if (message.data.event === 'error') {
     alert(message.data.message);
-    document.getElementById("nesfile").value = '';   // The file was not loaded, so its name is not shown
+    document.getElementById("nesfile").value = '';   // The name of a file that could not be run is not shown
     if (!gameStarted && downloadedRom) {
       startButton.classList.remove('hidden');       // Picking the file hid it
     }

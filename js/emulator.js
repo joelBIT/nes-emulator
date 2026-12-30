@@ -12,7 +12,7 @@ const controller2 = new Controller();
 const controllerConfiguration = [];
 let animationFrameID;
 let regionChoice = 'Auto';                // 'Auto' goes by the ROM's header, or a key of Region
-let loadedRom;                            // The last game that could be loaded, kept to restart it
+let loadedRom;                            // The last game that could be loaded, kept to restart it unless it crashes
 
 let frameDuration = 1000 / Region.NTSC.frameRate;    // Milliseconds per frame, set for each game
 const TIMING_SLACK = 2;                   // Milliseconds a screen refresh may come early and still get its frame
@@ -90,6 +90,8 @@ function runFrame() {
  */
 function stopGame(error) {
   console.error(error);
+  loadedRom = undefined;                              // A change of TV system does not bring it back
+  postMessage({event: 'stopped'});                    // The page takes its keys back
   postMessage({address: 0x5000, data: 'reset'});      // Silences the notes the APU was last given
   postMessage({event: 'error', message: `The game stopped because of an error: ${error.message ?? error}`});
 }
