@@ -24,6 +24,7 @@ import { MapperThirtyFour } from "./mappers/mapper34.js";
 import { MapperSeventyOne } from "./mappers/mapper71.js";
 import { MapperSeventyNine } from "./mappers/mapper79.js";
 import { MapperEighty } from "./mappers/mapper80.js";
+import { MapperEightyTwo } from "./mappers/mapper82.js";
 import { MapperEightySeven } from "./mappers/mapper87.js";
 import { MapperOneHundredForty } from "./mappers/mapper140.js";
 import { MapperOneHundredEighty } from "./mappers/mapper180.js";
@@ -305,6 +306,9 @@ export class Cartridge {
         break;
       case 80:
         this.mapper = new MapperEighty(this.programBanks, this.characterBanks);
+        break;
+      case 82:
+        this.mapper = new MapperEightyTwo(this.programBanks, this.characterBanks);
         break;
       case 87:
         this.mapper = new MapperEightySeven(this.programBanks, this.characterBanks);

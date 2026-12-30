@@ -142,6 +142,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 71: Camerica and Codemasters
       - Mapper 79: NINA-03 and NINA-06
       - Mapper 80: Taito X1-005
+      - Mapper 82: Taito X1-017
       - Mapper 87: Jaleco and Konami CHR switching
       - Mapper 140: Jaleco JF-11 and JF-14
       - Mapper 180: UxROM with the first bank fixed
