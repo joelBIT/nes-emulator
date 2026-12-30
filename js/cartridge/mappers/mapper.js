@@ -35,6 +35,10 @@ export class Mapper {
   SIXTEEN_KILOBYTES_BANK = 0x4000;
   THIRTY_TWO_KILOBYTES_BANK = 0x8000;
 
+  // How much RAM the cartridge has, set by it once the mapper has been made
+  programRamBytes = 0x2000;
+  characterRamBytes = 0x2000;
+
   constructor(programBanks, characterBanks) {
     this.programBanks = programBanks;
     this.characterBanks = characterBanks;
@@ -78,10 +82,12 @@ export class Mapper {
   }
 
   /**
-   * Where in CHR RAM a PPU address ends up, for cartridges without CHR ROM. Overridden by mappers that bank it.
+   * Where in CHR RAM a PPU address ends up, for cartridges without CHR ROM. Overridden by mappers that always bank it.
+   * Others do when there is more than the 8 KB that fits, with the banks they would pick in CHR ROM.
    */
   mapCharacterRAM(address) {
-    return address;
+    return this.characterRamBytes > this.EIGHT_KILOBYTES_BANK && !this.hasCharacterBanks()
+        ? this.mapReadByPPU(address) : address;
   }
 
   /**

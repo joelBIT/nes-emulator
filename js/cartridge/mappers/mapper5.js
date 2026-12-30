@@ -118,7 +118,7 @@ export class MapperFive extends Mapper {
 
   mapProgramRAM(address) {
     const window = this.programWindow(address);
-    return this.isRamWindow(window.register) ? this.programOffset(address, window) & 0xFFFF : -1;
+    return this.isRamWindow(window.register) ? this.programOffset(address, window) : -1;
   }
 
   handlesProgramRAM() {

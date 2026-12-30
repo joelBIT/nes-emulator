@@ -77,10 +77,13 @@ export class MapperOne extends Mapper {
    * more than 8 KB of PRG RAM (SOROM and SXROM) select its 8 KB bank with them.
    */
   mapProgramRAM(address) {
-    if (this.characterBanks > 0 || address >= 0x8000 || !this.isProgramRAMEnabled()) {
+    // Boards with CHR ROM and more than 8 KB of RAM pick the bank with another bit than those with CHR RAM
+    if (address >= 0x8000 || !this.isProgramRAMEnabled()
+        || (this.characterBanks > 0 && this.programRamBytes <= this.EIGHT_KILOBYTES_BANK)) {
       return -1;
     }
-    const bank = (this.characterRegister[0] >> 2) & 0x03;
+    const bank = this.characterBanks > 0 ? (this.characterRegister[0] >> 4) & 0x01
+        : (this.characterRegister[0] >> 2) & 0x03;
     return bank * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
   }
 

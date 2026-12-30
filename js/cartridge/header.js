@@ -150,7 +150,21 @@ export class FormatHeader {
    * @returns {number|undefined} bytes of PRG RAM, with and without a battery, if a NES 2.0 header tells
    */
   getProgramRamBytes() {
-    const sizes = this.isINES2() ? this.header.getUint8(10) : 0;
+    return this.ramBytes(10);
+  }
+
+  /**
+   * @returns {number|undefined} the same for CHR RAM
+   */
+  getCharacterRamBytes() {
+    return this.ramBytes(11);
+  }
+
+  /**
+   * Each half of the byte is the size of one chip, as a number of times 64 is doubled, and 0 where there is none.
+   */
+  ramBytes(index) {
+    const sizes = this.isINES2() ? this.header.getUint8(index) : 0;
     const bytes = [sizes & 0x0F, sizes >> 4].reduce((total, shift) => total + (shift > 0 ? 64 << shift : 0), 0);
     return bytes > 0 ? bytes : undefined;
   }

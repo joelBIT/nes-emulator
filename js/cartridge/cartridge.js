@@ -141,7 +141,26 @@ export class Cartridge {
     this.setCharacterROM(cartridge, index);
 
     this.setMapper();
+    this.sizeRAM();
     this.loadTrainer();       // After the mapper, which decides how much program RAM there is
+  }
+
+  /**
+   * Gives the board more RAM than it usually has, if a NES 2.0 header asks for it. It is never given less, as not every
+   * header can be trusted to tell all of it. The memory sizes are powers of two, so two chips that do not add up to one
+   * are rounded up.
+   */
+  sizeRAM() {
+    // On these the memory holds a serial EEPROM, whose size the board decides
+    const usesEeprom = [16, 159].includes(this.header.getMapperID());
+    for (const [memory, bytes] of [[this.programRAM, usesEeprom ? undefined : this.header.getProgramRamBytes()],
+      [this.characterRAM, this.header.getCharacterRamBytes()]]) {
+      if (bytes > memory.data.length) {
+        memory.data = new Uint8Array(2 ** Math.ceil(Math.log2(bytes)));   // In place, as some mappers hold the memory
+      }
+    }
+    this.mapper.programRamBytes = this.programRAM.data.length;
+    this.mapper.characterRamBytes = this.characterRAM.data.length;
   }
 
   /**
@@ -171,7 +190,7 @@ export class Cartridge {
     }
     if (address >= 0x6000 && address <= 0x7FFF) {
       if (!this.mapper.handlesProgramRAM()) {
-        return this.programRAM.read(address);
+        return this.programRAM.read(address & 0x1FFF);
       }
       const value = this.mapper.readInProgramRAMArea(address);
       if (value !== undefined) {
@@ -202,7 +221,7 @@ export class Cartridge {
     }
     if (address >= 0x6000 && address <= 0x7FFF) {
       if (!this.mapper.handlesProgramRAM()) {
-        this.programRAM.write(address, data);
+        this.programRAM.write(address & 0x1FFF, data);
         this.mapper.programRAMWritten(address, data);
         return;
       }

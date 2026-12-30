@@ -158,6 +158,13 @@ export class MapperSixtyNine extends Mapper {
     }
   }
 
+  mapProgramRAM(address) {
+    if (address < 0x6000 || address > 0x7FFF || !this.programRamSelected || !this.programRamEnabled) {
+      return -1;
+    }
+    return (this.programRamBank & this.PROGRAM_BANK_MASK) * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
+  }
+
   isSoundRegister(address) {
     return address >= 0xE000;
   }

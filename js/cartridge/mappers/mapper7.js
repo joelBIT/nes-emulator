@@ -58,6 +58,10 @@ export class MapperSeven extends Mapper {
     return this.programBank * this.EIGHT_KILOBYTES_BANK + address;
   }
 
+  mapCharacterRAM(address) {
+    return address;     // Not banked, the board's register only picks the program bank
+  }
+
   mirror() {
     return this.mirrorMode;
   }
