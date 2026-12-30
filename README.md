@@ -135,6 +135,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 19: Namco 129 and 163
       - Mapper 33: Taito TC0190
       - Mapper 34: BNROM and NINA-001
+      - Mapper 37: NES-ZZ, three games on an MMC3
       - Mapper 47: NES-QJ, two games on an MMC3
       - Mapper 48: Taito TC0690
       - Mapper 66: GxROM

@@ -16,6 +16,7 @@ export class MapperFortySeven extends MapperFour {
   id = 47;
   PROGRAM_BLOCK = 16;               // 8 KB banks
   CHARACTER_BLOCK = 0x20000;        // Bytes
+  BLOCK_BITS = 0x01;
   block = 0;
 
   constructor(programBanks, characterBanks) {
@@ -26,8 +27,20 @@ export class MapperFortySeven extends MapperFour {
     if (address < 0x8000) {
       return -1;      // The register cannot be read
     }
-    const bank = this.block * this.PROGRAM_BLOCK + (this.programBank[(address - 0x8000) >> 13] & 0x0F);
+    const bank = this.programBankInBlock(this.programBank[(address - 0x8000) >> 13]);
     return bank * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
+  }
+
+  /**
+   * @param bank      the 8 KB bank the MMC3 asks for
+   * @returns the bank of the whole PRG ROM
+   */
+  programBankInBlock(bank) {
+    return this.block * this.PROGRAM_BLOCK + (bank & 0x0F);
+  }
+
+  characterBlockNumber() {
+    return this.block;
   }
 
   mapProgramRAM(address) {
@@ -51,7 +64,7 @@ export class MapperFortySeven extends MapperFour {
   mapWriteByCPU(address, data) {
     if (address < 0x8000) {
       if (this.programRamEnabled && !this.programRamProtected) {
-        this.block = data & 0x01;
+        this.block = data & this.BLOCK_BITS;
       }
       return;
     }
@@ -59,7 +72,7 @@ export class MapperFortySeven extends MapperFour {
   }
 
   mapReadByPPU(address) {
-    return this.block * this.CHARACTER_BLOCK + (super.mapReadByPPU(address) & (this.CHARACTER_BLOCK - 1));
+    return this.characterBlockNumber() * this.CHARACTER_BLOCK + (super.mapReadByPPU(address) & (this.CHARACTER_BLOCK - 1));
   }
 
   reset() {
