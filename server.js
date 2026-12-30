@@ -21,6 +21,8 @@ const httpServer = httpInstance.createServer((request, response) => {
     serveFrom(scriptFolder, urlPath, response, 'application/javascript');
   } else if (urlPath.endsWith('.css')) {
     serveFrom(styleFolder, urlPath, response, 'text/css');
+  } else if (urlPath === '/favicon.ico') {
+    readFile(path.join(__dirname, 'favicon.ico'), response, 'image/x-icon');
   } else {
     readFile(path.join(__dirname, 'index.html'), response, 'text/html');
   }
