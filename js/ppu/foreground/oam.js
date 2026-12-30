@@ -45,6 +45,52 @@ export class OAM {
   X_BYTE = 3;
   MAX_SPRITE_COUNT = 8;
 
+  // State of the search for a ninth sprite on the line, see stepOverflowSearch()
+  searchSprite = 0;     // Which of the 64 sprites is examined
+  searchByte = 0;       // Which of its bytes is taken to be the Y coordinate
+  searchFound = 0;      // Sprites found on the line so far
+  searchBusy = 0;       // Steps left of copying a sprite that was found
+
+  startOverflowSearch() {
+    this.searchSprite = this.searchByte = this.searchFound = this.searchBusy = 0;
+  }
+
+  /**
+   * One step (two PPU dots) of the sprite overflow search. A sprite on the line takes four steps to copy, others one.
+   * After eight have been found the console has a bug: each time a sprite is not on the line, it also moves on to the
+   * next byte within the sprite, so tile numbers, attributes and X coordinates get compared as if they were Y.
+   *
+   * @param scanline      the current scanline
+   * @param spriteSize    8 or 16 pixels
+   * @returns {boolean}   true when the overflow flag is to be set
+   */
+  stepOverflowSearch(scanline, spriteSize) {
+    if (this.searchBusy > 0) {
+      this.searchBusy--;
+      return false;
+    }
+    if (this.searchSprite >= 64) {
+      return false;
+    }
+
+    const row = scanline - this.OAM[this.searchSprite * this.SPRITE_BYTES + this.searchByte];
+    const onLine = row >= 0 && row < spriteSize;
+    this.searchSprite++;
+
+    if (this.searchFound < this.MAX_SPRITE_COUNT) {
+      if (onLine) {
+        this.searchFound++;
+        this.searchBusy = 3;
+      }
+    } else if (onLine) {
+      this.searchSprite = 64;     // The flag stays set, nothing more to look for
+      return true;
+    } else {
+      this.searchByte = (this.searchByte + 1) & 0x03;
+    }
+    return false;
+  }
+
   getData(index) {
     return this.OAM[index];
   }

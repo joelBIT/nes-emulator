@@ -23,6 +23,7 @@ class PPU {
   VERTICAL_BLANK_LINE_START = 241;
   POST_RENDER_IDLE_LINE = 240;
   PRE_RENDER_LINE = 261;
+  LAST_VBLANK_LINE = 260;
   VISIBLE_FRAME_START = 0;
   PRE_VISIBLE_FRAME_LINE = -1;
   RESET_X_POSITION = 257;
@@ -152,6 +153,11 @@ class PPU {
    * The CPU might have to wait an entire frame before the screen is updated.
    */
   clock() {
+    // Like vblank below, the sprite overflow flag changes one dot ahead of the console, to line up with the CPU
+    if (this.scanline === this.LAST_VBLANK_LINE && this.cycle === this.END_OF_SCANLINE) {
+      this.statusRegister.clearSpriteOverflow();
+    }
+
     if (this.scanline >= this.PRE_VISIBLE_FRAME_LINE && this.scanline < this.POST_RENDER_IDLE_LINE) {
 
       /*
@@ -224,10 +230,10 @@ class PPU {
 
         this.foreground.clearShifters();
         this.foreground.setSpriteZeroHitPossible(this.foreground.spriteEvaluation(this.scanline, this.controlRegister.getSpriteSizeInRows()));
+      }
 
-        if (this.foreground.getSpriteCount() >= 8 && (this.maskRegister.getRenderSprites() || this.maskRegister.getRenderBackground())) {
-          this.statusRegister.setSpriteOverflow();
-        }
+      if (this.scanline >= this.VISIBLE_FRAME_START) {
+        this.searchForSpriteOverflow();
       }
 
       if (this.cycle >= 1 && this.cycle < 258) {
@@ -360,11 +366,6 @@ class PPU {
    * (since sprites X coordinate must be >= 0).
    */
   checkIfSpriteZeroHit() {
-    if (this.cartridge.getMapper().getId() === 9 || this.cartridge.getMapper().getId() === 7) {
-      this.checkIfMapperSpecificSpriteZeroHit();
-      return;
-    }
-
     if (this.getBackgroundPixel().getWord() !== 0x00 && this.getForegroundPixel().getWord() !== 0x00) {
       if (this.foreground.isSpriteZeroBeingRendered() && this.foreground.isSpriteZeroHitPossible()) {
         if (this.cycle !== 256) {
@@ -374,15 +375,18 @@ class PPU {
     }
   }
 
-  checkIfMapperSpecificSpriteZeroHit() {
-    if (this.foreground.isSpriteZeroHitPossible() && this.foreground.isSpriteZeroBeingRendered()
-      && (this.maskRegister.getRenderBackground() & this.maskRegister.getRenderSprites())) {
-      if (this.maskRegister.getRenderBackgroundLeft() | this.maskRegister.getRenderSpritesLeft()) {
-        this.statusRegister.setSpriteZeroHit();
-      } else {
-        if (this.cycle >= 9) {
-          this.statusRegister.setSpriteZeroHit();
-        }
+  /**
+   * Sprites are examined during dots 65-256 of the visible lines, as long as background or sprites are shown.
+   */
+  searchForSpriteOverflow() {
+    const oam = this.foreground.OAM;
+    if (this.cycle === 65) {
+      oam.startOverflowSearch();
+    }
+    if (this.cycle >= 65 && this.cycle < 256 && this.cycle % 2 === 1
+        && (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites())) {
+      if (oam.stepOverflowSearch(this.scanline, this.controlRegister.getSpriteSizeInRows())) {
+        this.statusRegister.setSpriteOverflow();
       }
     }
   }
