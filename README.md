@@ -1,6 +1,46 @@
 <b><h2>A Nintendo Entertainment System (NES) emulator implemented in JavaScript.</h2></b>
 
+---
+
+# Architecture  
+The emulator is plain JavaScript modules with no build step or dependencies. server.js serves the page locally.
+
+## Three threads
+
+- Page (index.js): loads ROM files, reads the keyboard and gamepads, holds the controller and TV system settings, and passes messages along.
+- Emulator worker (emulator.js): runs the console and draws to a canvas handed over by the page.
+- Audio worklet (apu-worklet.js): generates the sound.
+The worker sends each frame's sound register writes, stamped with their CPU cycle, through the page to the audio thread. The audio thread replays them with the same spacing, about 40 ms behind.
+
+## Timing
+
+bus.js connects the parts, and one clock() call is one PPU dot. The CPU runs every third dot on NTSC, or 5 times in 16 dots on PAL. The worker decides how many frames to run from elapsed time, so game speed doesn't depend on the screen's refresh rate.
+
+## Components
+
+- CPU (cpu.js): the 6502, with official and most unofficial instructions, run cycle by cycle, including NMI and IRQ timing.
+- PPU (ppu.js): draws dot by dot, with background scrolling, sprite evaluation, sprite zero hit, the register quirks and the decaying open bus.
+- APU (js/apu/): two square, triangle, noise and sample channels, plus extra cartridge sound chips. It is split in two: what the CPU can observe (length counters, sample fetches, interrupts) stays in the worker, and waveform generation runs in the audio thread.
+- DMA (dma.js): copies sprite data while the CPU waits.
+- Cartridge (js/cartridge/): reads iNES and NES 2.0 headers. Each board type is a "mapper" class that handles bank switching and, on some boards, interrupts, nametables or sound.
+
+
+## Features
+
+- NTSC and PAL, chosen from the ROM header or by hand.
+- A long list of mappers (see below).
+- Two players, on keyboard or gamepad, with remappable controls.
+- Battery saves kept in the browser's IndexedDB, identified by the ROM's content.
+- Loading a game by ?id= in the page address, downloaded from online storage.
+- Error messages for bad ROMs or crashes.
+
 <br>
+
+---
+
+<br>
+
+## Start the emulator
 
 One way to play on this emulator is to start a local web server using the script <b>server.js</b> that I have included in the root folder. It only needs [Node.js](https://nodejs.org), there is nothing else to install. Run
 ```console
@@ -10,6 +50,8 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 
 
 <br><br>
+
+## Emulator Parts
 
  💻 <b>CPU</b>
   - All official instructions are implemented
