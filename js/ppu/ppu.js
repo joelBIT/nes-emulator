@@ -257,8 +257,12 @@ class PPU {
       this.vblankSuppressed = false;
     }
 
-    let { pixel, palette } = this.getPrioritizedPixel();
-    this.canvas.setCanvasImageData(this.cycle - 1, this.scanline, this.getColor(palette, pixel));
+    // Only dots 1-256 of lines 0-239 are on the screen. Writing outside that would wrap onto other lines.
+    if (this.scanline >= this.VISIBLE_FRAME_START && this.scanline < this.POST_RENDER_IDLE_LINE
+        && this.cycle >= 1 && this.cycle <= 256) {
+      let { pixel, palette } = this.getPrioritizedPixel();
+      this.canvas.setCanvasImageData(this.cycle - 1, this.scanline, this.getColor(palette, pixel));
+    }
 
     if (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()) {
       if (this.cycle === 260 && this.scanline < this.POST_RENDER_IDLE_LINE) {
