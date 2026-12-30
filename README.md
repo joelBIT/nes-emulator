@@ -131,7 +131,9 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 9: MMC2
       - Mapper 10: MMC4
       - Mapper 11: Color Dreams
+      - Mapper 13: CPROM
       - Mapper 19: Namco 129 and 163
+      - Mapper 33: Taito TC0190
       - Mapper 34: BNROM and NINA-001
       - Mapper 66: GxROM
       - Mapper 68: Sunsoft-4

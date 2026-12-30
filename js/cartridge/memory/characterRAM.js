@@ -6,13 +6,17 @@
  *  PRG ROM bank containing CHR data and copy it to CHR RAM.
  */
 export class CharacterRAM {
-  data = new Uint8Array(0x2000);
+  data;
+
+  constructor(size = 0x2000) {
+    this.data = new Uint8Array(size);     // The size must be a power of two
+  }
 
   read(address) {
-    return this.data[address & 0x1FFF];
+    return this.data[address & (this.data.length - 1)];
   }
 
   write(address, data) {
-    this.data[address & 0x1FFF] = data;
+    this.data[address & (this.data.length - 1)] = data;
   }
 }
