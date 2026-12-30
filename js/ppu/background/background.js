@@ -13,6 +13,7 @@ export class Background {
   shifter = new Shifter();
   fineX = 0x00;     // offset (0 - 7) into a single tile (which is 8x8 pixels) to make the scrolling smooth
   MSB = new Uint16Array(1);
+  pixel = new Pixel(0x00, Type.BACKGROUND, 0x00);    // Reused by getPixel(), which runs for every dot
 
   constructor() {
     this.MSB[0] = 0x8000;
@@ -62,7 +63,10 @@ export class Background {
   }
 
   getPixel() {
-    return new Pixel(this.shifter.getPixel(this.MSB[0] >> this.fineX), Type.BACKGROUND, this.shifter.getPalette(this.MSB[0] >> this.fineX));
+    const location = this.MSB[0] >> this.fineX;
+    this.pixel.setWord(this.shifter.getPixel(location));
+    this.pixel.setPalette(this.shifter.getPalette(location));
+    return this.pixel;
   }
 
   reset() {

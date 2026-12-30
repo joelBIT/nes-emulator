@@ -56,6 +56,10 @@ class PPU {
   cartridge;
   canvas = new Canvas();
 
+  // Used for a layer that is hidden. Shared by all dots, so they must not be changed
+  hiddenForeground = new Pixel(0x00, Type.FOREGROUND, 0x00);
+  hiddenBackground = new Pixel(0x00, Type.EMPTY, 0x00);
+
   setContext(context) {
     this.canvas.setContext(context);
   }
@@ -340,7 +344,7 @@ class PPU {
     if (this.maskRegister.getRenderSprites() && (this.maskRegister.getRenderSpritesLeft() || (this.cycle >= 9))) {
       return this.foreground.getPixel();
     }
-    return new Pixel(0x00, Type.FOREGROUND, 0x00);
+    return this.hiddenForeground;
   }
 
   /**
@@ -350,7 +354,7 @@ class PPU {
     if (this.maskRegister.getRenderBackground() && (this.maskRegister.getRenderBackgroundLeft() || (this.cycle >= 9))) {
       return this.background.getPixel();
     }
-    return new Pixel(0x00, Type.EMPTY, 0x00);
+    return this.hiddenBackground;
   }
 
   /**

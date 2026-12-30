@@ -49,7 +49,7 @@ export class Pixel {
    */
   comparePriority(fgPixel) {
     if (this.pixel === 0 && fgPixel.getWord() === 0) {
-      return new Pixel(0x00, Type.EMPTY, 0x00);
+      return EMPTY_PIXEL;
     } else if (this.pixel === 0 && fgPixel.getWord() > 0) {
       return fgPixel;
     } else if (this.pixel > 0 && fgPixel.getWord() === 0) {
@@ -63,3 +63,6 @@ export class Pixel {
     }
   }
 }
+
+// Returned when neither layer shows anything. It is shared, so it must not be changed
+const EMPTY_PIXEL = new Pixel(0x00, Type.EMPTY, 0x00);

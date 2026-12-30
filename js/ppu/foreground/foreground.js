@@ -15,6 +15,7 @@ export class Foreground {
   spriteZeroBeingRendered = false;
   OAM = new OAM();        // Contains approximately 64 sprites (256 bytes), where each sprite's information occupies 4 bytes
   SPRITE_BYTES = 4;
+  pixel = new Pixel(0x00, Type.FOREGROUND, 0x00);    // Reused by getPixel(), which runs for every dot
 
   setPatternLow(index, data) {
     this.shifter.setPatternLow(index, data);
@@ -151,10 +152,14 @@ export class Foreground {
    * first occurrence of a pixel with X coordinate 0 is the one that should be rendered (given that the pixel is not
    * transparent). The rest of the pixels are skipped and this method returns.
    *
-   * @returns {Pixel}     the pixel to be rendered. An empty pixel if none is to be rendered.
+   * @returns {Pixel}     the pixel to be rendered. An empty pixel if none is to be rendered. The object is only valid
+   *                      until the next call.
    */
   getPixel() {
-    let pixel = new Pixel(0x00, Type.FOREGROUND, 0x00);
+    const pixel = this.pixel;
+    pixel.setWord(0x00);
+    pixel.setPalette(0x00);
+    pixel.setPriority(0);
     this.spriteZeroBeingRendered = false;
     for (let i = 0, sprite = 0; i < this.getSpriteCount(); i++, sprite += this.SPRITE_BYTES) {
       if (this.getCoordinateX(sprite) === 0) {
