@@ -102,6 +102,59 @@ class PPU {
   }
 
   /**
+   * While the screen is drawn, the PPU's memory bus is taken by its own fetches, so $2007 reaches the address one of them
+   * has put there instead of the VRAM address. Every 8 dots they are a nametable byte, an attribute byte and two pattern
+   * bytes, of the background or, on dots 257-320, of a sprite. As in getA12(), this is one dot ahead of the console.
+   * The mapper is told which kind of fetch it is, as it may bank them differently.
+   *
+   * @returns {number}    the address on the bus
+   */
+  renderingAddress() {
+    const cycle = this.cycle;
+    const vramAddress = this.scrollVRAM.getRegister();
+    const nameTable = 0x2000 | (vramAddress & 0x0FFF);
+    this.mapper.fetchKind = Fetch.BACKGROUND;
+
+    if (cycle === 0) {
+      // The idle dot has the pattern address of the last tile ID fetched. Vertical blank left the VRAM address there.
+      return this.scanline === this.PRE_VISIBLE_FRAME_LINE ? vramAddress & 0x3FFF
+        : this.controlRegister.getBackgroundPatternTableAddress() + this.background.getTileCell() + this.scrollVRAM.getFineY();
+    }
+    if (cycle > 336) {
+      return nameTable;     // Two more nametable fetches end the line
+    }
+    const dot = (cycle - 1) & 0x07;
+    if (dot < 2) {
+      return nameTable;
+    }
+    if (dot < 4) {
+      return 0x23C0 | this.scrollVRAM.getAttributeMemoryOffset();
+    }
+    const bitPlane = dot < 6 ? 0 : 8;
+    if (cycle < this.RESET_X_POSITION || cycle > this.END_OF_SPRITE_FETCHES) {
+      return this.controlRegister.getBackgroundPatternTableAddress() + this.background.getTileCell()
+        + this.scrollVRAM.getFineY() + bitPlane;
+    }
+    this.mapper.fetchKind = Fetch.SPRITE;
+    const sprite = ((cycle - this.RESET_X_POSITION) >> 3) * this.SPRITE_BYTES;
+    return this.getSpritePatternAddress(sprite) + bitPlane;
+  }
+
+  /**
+   * @param sprite        where the sprite is in secondary OAM. Unused places are filled with $FF.
+   * @returns {number}    the address of the low bit plane of the sprite's row on this line
+   */
+  getSpritePatternAddress(sprite) {
+    if (!this.controlRegister.isSpriteSize8by8()) {
+      return this.foreground.getHalfTileCellAndRow8by16(sprite, this.scanline);
+    }
+    const {OAM} = this.foreground;
+    const row = this.scanline - OAM.getCoordinateY(sprite);
+    return this.controlRegister.getSpritePatternTableAddress() | (OAM.getTileID(sprite) << 4)
+      | ((OAM.isFlippedVertically(sprite) ? ~row : row) & 0x07);
+  }
+
+  /**
    * $2007 moves the VRAM address after each access. While the screen is drawn the circuits that step it through the
    * background are in use instead, and it moves on to the next tile and the next row of pixels at the same time.
    */
@@ -576,7 +629,8 @@ class PPU {
         this.cartridge.getMapper().fetchKind = Fetch.DATA;
         let data  = this.dataBuffer;
         let driven = 0xFF;
-        const vramAddress = this.scrollVRAM.getRegister() & 0x3FFF;     // Past $3FFF it wraps to $0000
+        // Past $3FFF the VRAM address wraps to $0000
+        const vramAddress = this.isDrawing() ? this.renderingAddress() : this.scrollVRAM.getRegister() & 0x3FFF;
         this.dataBuffer = this.readMemory(vramAddress);
         if (vramAddress >= 0x3F00) {   // Handle palette addresses
           data = this.dataBuffer;
@@ -683,7 +737,13 @@ class PPU {
         break;
       case 0x0007: // PPU Data
         this.cartridge.getMapper().fetchKind = Fetch.DATA;
-        this.writeMemory(this.scrollVRAM.getRegister(), data);
+        if (this.isDrawing()) {
+          // The byte written is not the CPU's but the low byte of the address, except to the palette
+          const address = this.renderingAddress();
+          this.writeMemory(address, address < 0x3F00 ? address & 0xFF : data);
+        } else {
+          this.writeMemory(this.scrollVRAM.getRegister(), data);
+        }
         this.incrementAddressVRAM();
         break;
     }
