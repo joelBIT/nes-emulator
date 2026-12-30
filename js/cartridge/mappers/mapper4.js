@@ -36,6 +36,8 @@ class BankRegister {
   setData(register, data) {
     if (register === 6 || register === 7) {
       this.register[register] = data & this.programBanksMask;
+    } else if (register === 0 || register === 1) {
+      this.register[register] = data & 0xFE;      // 2 KB banks start on an even 1 KB bank
     } else {
       this.register[register] = data;
     }
@@ -170,6 +172,7 @@ export class MapperFour extends Mapper {
         this.targetBankRegister = data & 0x07;
         this.programBankMode = data & 0x40;
         this.characterInversion = data & 0x80;
+        this.updateProgramBanks();      // A change of PRG mode takes effect at once
 
         /**
          * Bank data ($8001-$9FFF, odd)
