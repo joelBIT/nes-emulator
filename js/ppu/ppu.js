@@ -27,6 +27,7 @@ class PPU {
   VISIBLE_FRAME_START = 0;
   PRE_VISIBLE_FRAME_LINE = -1;
   RESET_X_POSITION = 257;
+  END_OF_SPRITE_FETCHES = 320;
   SPRITE_BYTES = 4;
 
   scrollVRAM = new ScrollRegister();      // Active "pointer" address into nametable to extract background tile info
@@ -244,6 +245,12 @@ class PPU {
 
       if (this.scanline >= this.VISIBLE_FRAME_START) {
         this.searchForSpriteOverflow();
+      }
+
+      // While the sprite patterns are fetched, rendering holds OAMADDR at 0. Games count on this for their next DMA.
+      if (this.cycle >= this.RESET_X_POSITION && this.cycle <= this.END_OF_SPRITE_FETCHES
+          && (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites())) {
+        this.foreground.writeAddressOAM(0);
       }
 
       if (this.cycle >= 1 && this.cycle < 258) {
