@@ -4,7 +4,8 @@
  *
  */
 export class Controller {
-  activeButton = 0x00;      // The buttons that are held down
+  activeButton = 0x00;      // The buttons that are held down on the keyboard
+  gamepadButtons = 0x00;    // The same on a gamepad, kept apart so that letting go of one does not release the other
   lastVertical = 0x00;      // The one of up and down that was pressed last
   lastHorizontal = 0x00;    // The one of left and right that was pressed last
   a;
@@ -85,13 +86,23 @@ export class Controller {
   }
 
   /**
+   * @param buttons     all that are now held on the gamepad, with the bits of activeButton
+   */
+  setGamepadButtons(buttons) {
+    const pressed = buttons & ~this.gamepadButtons;
+    this.lastVertical = pressed & 0x08 || pressed & 0x04 || this.lastVertical;
+    this.lastHorizontal = pressed & 0x02 || pressed & 0x01 || this.lastHorizontal;
+    this.gamepadButtons = buttons;
+  }
+
+  /**
    * The D-pad of a real controller cannot be pushed in two opposite directions at once, and some games misbehave if it
-   * is. When both keys are held, only the one pressed last counts.
+   * is. When both are held, only the one pressed last counts.
    *
    * @returns {number}    the buttons as the console sees them
    */
   getActiveButton() {
-    let buttons = this.activeButton;
+    let buttons = this.activeButton | this.gamepadButtons;
     if ((buttons & 0x0C) === 0x0C) {
       buttons &= ~(0x0C ^ this.lastVertical);
     }
@@ -103,6 +114,7 @@ export class Controller {
 
   reset() {
     this.activeButton = 0x00;
+    this.gamepadButtons = 0x00;
   }
 
   getA() {

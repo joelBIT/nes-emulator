@@ -160,6 +160,95 @@ const keyDownEventLogger = function(event) {
 window.addEventListener("keyup", keyUpEventLogger);
 window.addEventListener("keydown", keyDownEventLogger);
 
+/**
+ * |**********************|
+ * | Handle gamepad input |
+ * |**********************|
+ */
+
+// The controller's bit for each button of the browser's standard layout. Either of the lower and right face buttons is A,
+// and either of the left and upper ones B.
+const GAMEPAD_BUTTONS = [
+  [0, 0x80], [1, 0x80], [2, 0x40], [3, 0x40],       // A, A, B, B
+  [8, 0x20], [9, 0x10],                             // Select, Start
+  [12, 0x08], [13, 0x04], [14, 0x02], [15, 0x01]    // Up, down, left, right
+];
+const STICK_THRESHOLD = 0.5;                // How far the left stick has to be pushed to count as a direction
+
+const playerPads = [null, null];            // Which gamepad each player has, by its index
+let sentPadButtons = [0, 0];                // As last sent to the emulator
+let pollingGamepads = false;
+
+function gamepadButtons(pad) {
+  let buttons = 0;
+  for (const [index, bit] of GAMEPAD_BUTTONS) {
+    if (pad.buttons[index]?.pressed) {
+      buttons |= bit;
+    }
+  }
+  const [x = 0, y = 0] = pad.axes;
+  if (x <= -STICK_THRESHOLD) {
+    buttons |= 0x02;
+  } else if (x >= STICK_THRESHOLD) {
+    buttons |= 0x01;
+  }
+  if (y <= -STICK_THRESHOLD) {
+    buttons |= 0x08;
+  } else if (y >= STICK_THRESHOLD) {
+    buttons |= 0x04;
+  }
+  return buttons;
+}
+
+/**
+ * Reads the gamepads and tells the emulator if the buttons have changed. The first one to be used is player 1's and the
+ * next player 2's. A player whose gamepad is unplugged keeps the place free for it, or for another one.
+ *
+ * @returns {boolean}   true while a gamepad is connected
+ */
+function readGamepads() {
+  const pads = [...(navigator.getGamepads?.() ?? [])].filter(pad => pad?.connected);
+  playerPads.forEach((index, player) => {
+    if (!pads.some(pad => pad.index === index)) {
+      playerPads[player] = null;
+    }
+  });
+  for (const pad of pads) {
+    const free = playerPads.indexOf(null);
+    if (free >= 0 && !playerPads.includes(pad.index)) {
+      playerPads[free] = pad.index;
+    }
+  }
+
+  const buttons = playerPads.map(index => {
+    const pad = pads.find(candidate => candidate.index === index);
+    return pad && !dialog.open ? gamepadButtons(pad) : 0;     // Nothing is meant for the game while the dialog is open
+  });
+  if (buttons.some((value, player) => value !== sentPadButtons[player])) {
+    sentPadButtons = buttons;
+    worker.postMessage({ event: 'gamepad', value: buttons });
+  }
+  return pads.length > 0;
+}
+
+/**
+ * The browser sends no events for the buttons, so they are read before each screen refresh while there is a gamepad.
+ */
+function pollGamepads() {
+  pollingGamepads = readGamepads();
+  if (pollingGamepads) {
+    requestAnimationFrame(pollGamepads);
+  }
+}
+
+// Browsers tell about a gamepad that was already plugged in once one of its buttons is pressed
+window.addEventListener('gamepadconnected', () => {
+  if (!pollingGamepads) {
+    pollGamepads();
+  }
+});
+window.addEventListener('gamepaddisconnected', readGamepads);      // Releases what it was holding
+
 // A key let go while the window is out of focus sends no keyup, so every button is released when focus is lost
 window.addEventListener("blur", () => worker.postMessage({ event: 'releaseAll' }));
 

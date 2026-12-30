@@ -190,6 +190,10 @@ self.onmessage = function(message) {
     case 'keydown':
       keyDown(message.data.value);
       break;
+    case 'gamepad':
+      controller1.setGamepadButtons(message.data.value[0]);
+      controller2.setGamepadButtons(message.data.value[1]);
+      break;
     case 'releaseAll':
       controller1.reset();
       controller2.reset();
