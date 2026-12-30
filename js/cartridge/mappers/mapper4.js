@@ -201,8 +201,8 @@ export class MapperFour extends Mapper {
 
     /**
      * This latch specifies the IRQ counter reload value. When the IRQ counter is zero (or a reload is requested
-     * through $C001), this value will be copied to the IRQ counter at the NEXT rising edge of the PPU address,
-     * presumably at PPU cycle 260 of the current scanline.
+     * through $C001), this value will be copied to the IRQ counter at the NEXT rising edge of the PPU's A12 line,
+     * see PPU.trackA12(). Which dot of a scanline that is depends on the pattern tables in use.
      */
     if (address >= 0xC000 && address <= 0xDFFF) {
       if (isEven) {
@@ -269,7 +269,11 @@ export class MapperFour extends Mapper {
     this.irqActive = false;
   }
 
-  scanLine() {
+  watchesA12() {
+    return true;
+  }
+
+  a12Rise() {
     if (this.irqCounter[0] === 0) {
       this.irqCounter[0] = this.irqLatch[0];
     } else {

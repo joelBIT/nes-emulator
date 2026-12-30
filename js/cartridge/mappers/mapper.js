@@ -106,7 +106,14 @@ export class Mapper {
 
   }
 
-  scanLine() {
+  /**
+   * @returns {boolean} true if the mapper counts rises of the PPU's A12 address line, see a12Rise()
+   */
+  watchesA12() {
+    return false;
+  }
+
+  a12Rise() {
 
   }
 

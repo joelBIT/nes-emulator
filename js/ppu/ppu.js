@@ -30,6 +30,7 @@ class PPU {
   RESET_X_POSITION = 257;
   END_OF_SPRITE_FETCHES = 320;
   SPRITE_BYTES = 4;
+  A12_FILTER_SAMPLES = 3;    // Low samples, 4 dots apart, that A12 needs for its next rise to be seen: about 3 CPU cycles
 
   scrollVRAM = new ScrollRegister();      // Active "pointer" address into nametable to extract background tile info
   scrollTRAM = new ScrollRegister();      // Temporary store of information to be "transferred" into "pointer" at various times
@@ -46,6 +47,7 @@ class PPU {
   scanline = 0;     // Represent which row of the screen, a scanline is 1 pixel high
   cycle = 0;        // Represent current column of the screen
   frameComplete = false;
+  a12LowSamples = 0;        // How long A12 has been low, counted up to A12_FILTER_SAMPLES
   addressLatch = 0x00;      // Address latch is used to indicate if write is to the low byte or the high byte
   dataBuffer = 0x00;   // When we read data from the PPU it is delayed by 1 cycle so we need to buffer that byte
 
@@ -289,9 +291,11 @@ class PPU {
         && Boolean(this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()));
     }
 
-    if (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()) {
-      if (this.cycle === 260 && this.scanline < this.POST_RENDER_IDLE_LINE) {
-        this.cartridge.getMapper().scanLine();
+    // A fetch never changes A12 more often than every 4th dot, and the CPU cannot either
+    if ((this.cycle & 0x03) === 0) {
+      const mapper = this.cartridge.getMapper();
+      if (mapper.watchesA12()) {
+        this.trackA12(mapper);
       }
     }
 
@@ -303,6 +307,53 @@ class PPU {
         this.endOfFrame();
       }
     }
+  }
+
+  /**
+   * A12 is bit 12 of the address the PPU puts on its bus, which the MMC3 counts scanlines with. While the screen is
+   * drawn it follows the pattern fetches, and otherwise the VRAM address, which the CPU moves through $2006 and $2007.
+   * Rises that follow a short low period are not seen, such as those between two tiles from the same pattern table.
+   *
+   * @param mapper    the mapper to tell about a rise
+   */
+  trackA12(mapper) {
+    if (this.getA12()) {
+      if (this.a12LowSamples === this.A12_FILTER_SAMPLES) {
+        mapper.a12Rise();
+      }
+      this.a12LowSamples = 0;
+    } else if (this.a12LowSamples < this.A12_FILTER_SAMPLES) {
+      this.a12LowSamples++;
+    }
+  }
+
+  /**
+   * The fetches take 8 dots for each tile or sprite: two nametable bytes and then two pattern bytes. The sprite patterns
+   * are read all at once by loadSpritePatternsForNextScanline(), but on the bus they are fetched during dots 257-320.
+   * As elsewhere, this is one dot ahead of the console to line up with the CPU, so the pattern half starts at dot 4 of 8.
+   *
+   * @returns {boolean} true if A12 is high on this dot
+   */
+  getA12() {
+    const rendering = this.scanline < this.POST_RENDER_IDLE_LINE
+      && (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites());
+    if (!rendering) {
+      return (this.scrollVRAM.getRegister() & 0x1000) !== 0;
+    }
+    // The idle dot that starts each line, the last one here, already has the background's pattern address on the bus
+    const idle = this.cycle === this.END_OF_SCANLINE;
+    if (!idle && ((this.cycle & 0x07) < 4 || this.cycle >= 336)) {
+      return false;     // A nametable or attribute byte
+    }
+    if (idle || this.cycle < 256 || this.cycle >= 320) {
+      return this.controlRegister.getBackgroundPatternTableNumber() === 1;
+    }
+    if (this.controlRegister.isSpriteSize8by8()) {
+      return this.controlRegister.getSpritePatternTableNumber() === 1;
+    }
+    // An 8x16 sprite's tile number picks the table. Unused slots hold tile $FF, so they fetch from $1000.
+    const sprite = ((this.cycle - 256) >> 3) * this.SPRITE_BYTES;
+    return (this.foreground.OAM.getTileID(sprite) & 0x01) === 1;
   }
 
   /**
@@ -474,7 +525,7 @@ class PPU {
           driven = 0x3F;      // Palette entries are six bits wide
           this.dataBuffer = this.readMemory(vramAddress - 0x1000);
         }
-        this.setVRAMAddress(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
+        this.scrollVRAM.setRegister(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
         this.driveOpenBus(data, driven);
         break;
     }
@@ -569,31 +620,15 @@ class PPU {
           this.addressLatch = 1;
         } else {
           this.scrollTRAM.setRegister((this.scrollTRAM.getRegister() & 0xFF00) | data);     // Tram holds the desired scroll address which the PPU uses to refresh VRAM
-          this.setVRAMAddress(this.scrollTRAM.getRegister());
+          this.scrollVRAM.setRegister(this.scrollTRAM.getRegister());
           this.addressLatch = 0;
         }
         break;
       case 0x0007: // PPU Data
         this.cartridge.getMapper().fetchKind = Fetch.DATA;
         this.writeMemory(this.scrollVRAM.getRegister(), data);
-        this.setVRAMAddress(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
+        this.scrollVRAM.setRegister(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
         break;
-    }
-  }
-
-  /**
-   * Sets the VRAM address on behalf of the CPU ($2006 and $2007). Bit 12 of the address is the A12 line that the MMC3
-   * counts, so a change from 0 to 1 clocks the mapper. While rendering, clock() already does this once per scanline.
-   *
-   * @param address     the new VRAM address
-   */
-  setVRAMAddress(address) {
-    const wasHigh = this.scrollVRAM.getRegister() & 0x1000;
-    this.scrollVRAM.setRegister(address);
-    const rendering = this.scanline < this.POST_RENDER_IDLE_LINE
-      && (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites());
-    if (!wasHigh && (address & 0x1000) && !rendering) {
-      this.cartridge.getMapper().scanLine();
     }
   }
 
@@ -671,6 +706,7 @@ class PPU {
     this.openBus = 0x00;
     this.openBusDriven.fill(0);
     this.frameCount = 0;
+    this.a12LowSamples = 0;
     this.scanline = 0;
     this.cycle = 0;
     this.background.reset();
