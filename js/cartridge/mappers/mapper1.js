@@ -53,6 +53,9 @@ export class MapperOne extends Mapper {
    * of the first character register to choose the half, and the modes above work within that half.
    */
   mapReadByCPU(address) {
+    if (address < 0x8000) {
+      return -1;      // PRG RAM disabled: nothing is mapped, so there is no ROM address
+    }
     const programMode = (this.controlRegister[0] >> 2) & 0x03;
     const half = this.programBanks > 16 ? this.characterRegister[0] & 0x10 : 0;     // First bank of the 256 KB half
     const bank = half | (this.programRegister[0] & 0x0F);
@@ -74,7 +77,7 @@ export class MapperOne extends Mapper {
    * more than 8 KB of PRG RAM (SOROM and SXROM) select its 8 KB bank with them.
    */
   mapProgramRAM(address) {
-    if (this.characterBanks > 0 || address >= 0x8000) {
+    if (this.characterBanks > 0 || address >= 0x8000 || !this.isProgramRAMEnabled()) {
       return -1;
     }
     const bank = (this.characterRegister[0] >> 2) & 0x03;
@@ -82,10 +85,24 @@ export class MapperOne extends Mapper {
   }
 
   /**
+   * Bit 4 of the program register disables the PRG RAM, leaving $6000-$7FFF open.
+   */
+  isProgramRAMEnabled() {
+    return (this.programRegister[0] & 0x10) === 0;
+  }
+
+  handlesProgramRAM() {
+    return !this.isProgramRAMEnabled();
+  }
+
+  /**
    * The serial port takes no bit from a write on the cycle after another write, which read-modify-write instructions
    * make. A reset (bit 7) is never ignored.
    */
   mapWriteByCPU(address, data, followsWrite = false) {
+    if (address < 0x8000) {
+      return;     // A write to disabled PRG RAM, the serial port does not see it
+    }
     if (data & 0x80) {
       this.shiftRegister[0] = 0x00;
       this.writeCounter[0] = 0;

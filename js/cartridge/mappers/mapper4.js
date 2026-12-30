@@ -104,6 +104,10 @@ export class MapperFour extends Mapper {
   characterBank = new Uint32Array(8);
   programBank = new Uint8Array(4);
 
+  programRamEnabled = true;       // On and writable at power on, as some games never write to $A001
+  programRamProtected = false;
+  isMMC6 = false;                 // The MMC6 shares the mapper number, but uses $A001 differently
+
   irqActive = false;
   irqEnabled = false;
   irqCounter = new Uint16Array(1);
@@ -133,6 +137,21 @@ export class MapperFour extends Mapper {
     if (address >= 0xE000 && address <= 0xFFFF) {
       return this.programBank[3] * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
     }
+  }
+
+  mapProgramRAM(address) {
+    if (address >= 0x8000 || !this.programRamEnabled) {
+      return -1;
+    }
+    return address & 0x1FFF;
+  }
+
+  handlesProgramRAM() {
+    return !this.programRamEnabled;     // Disabled RAM leaves $6000-$7FFF open
+  }
+
+  isProgramRAMWritable() {
+    return !this.programRamProtected;
   }
 
   /**
@@ -170,6 +189,12 @@ export class MapperFour extends Mapper {
     if (address >= 0x8000 && address <= 0x9FFF) {
       if (isEven) {
         this.targetBankRegister = data & 0x07;
+        if (data & 0x20) {
+          // Enables the RAM of an MMC6, which its games have to do, and does nothing on an MMC3
+          this.isMMC6 = true;
+          this.programRamEnabled = true;
+          this.programRamProtected = false;
+        }
         this.programBankMode = data & 0x40;
         this.characterInversion = data & 0x80;
         this.updateProgramBanks();      // A change of PRG mode takes effect at once
@@ -196,6 +221,18 @@ export class MapperFour extends Mapper {
         } else {
           this.mirrorMode = Mirror.VERTICAL;
         }
+        /**
+         * PRG RAM protect ($A001-$BFFF, odd)
+         * 7  bit  0
+         * ---- ----
+         * RWxx xxxx
+         * ||
+         * |+-------- Write protection (0: allow writes; 1: deny writes)
+         * +--------- PRG RAM chip enable (0: disable; 1: enable)
+         */
+      } else if (!this.isMMC6) {
+        this.programRamEnabled = (data & 0x80) !== 0;
+        this.programRamProtected = (data & 0x40) !== 0;
       }
     }
 
@@ -345,6 +382,9 @@ export class MapperFour extends Mapper {
   }
 
   reset() {
+    this.programRamEnabled = true;
+    this.programRamProtected = false;
+    this.isMMC6 = false;
     this.targetBankRegister = 0x00;
     this.programBankMode = false;
     this.characterInversion = false;
