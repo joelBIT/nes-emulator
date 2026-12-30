@@ -90,10 +90,6 @@ export class MapperOneHundredFive extends MapperOne {
     return this.irqActive;
   }
 
-  irqClear() {
-    this.irqActive = false;
-  }
-
   reset() {
     super.reset();
     this.characterRegister[0] = 0x10;

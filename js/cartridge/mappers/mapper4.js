@@ -282,10 +282,6 @@ export class MapperFour extends Mapper {
     return this.irqActive;
   }
 
-  irqClear() {
-    this.irqActive = false;
-  }
-
   watchesA12() {
     return true;
   }

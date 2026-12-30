@@ -210,10 +210,6 @@ export class MapperSixtyNine extends Mapper {
     return this.irqActive;
   }
 
-  irqClear() {
-    this.irqActive = false;
-  }
-
   handlesProgramRAM() {
     return !(this.programRamSelected && this.programRamEnabled);
   }

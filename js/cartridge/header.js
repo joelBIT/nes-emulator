@@ -154,8 +154,4 @@ export class FormatHeader {
     const bytes = [sizes & 0x0F, sizes >> 4].reduce((total, shift) => total + (shift > 0 ? 64 << shift : 0), 0);
     return bytes > 0 ? bytes : undefined;
   }
-
-  getProgramRamSize() {
-    return this.header.getUint8(8);
-  }
 }

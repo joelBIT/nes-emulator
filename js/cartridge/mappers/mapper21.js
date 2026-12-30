@@ -141,10 +141,6 @@ export class MapperTwentyOne extends BankedMapper {
     return this.irq.active;
   }
 
-  irqClear() {
-    this.irq.active = false;
-  }
-
   reset() {
     super.reset();
     this.characterRegister = [0, 1, 2, 3, 4, 5, 6, 7].map(bank => bank << this.characterShift);

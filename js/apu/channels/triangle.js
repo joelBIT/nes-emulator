@@ -28,10 +28,6 @@ export class TriangleChannel {
   sequencer = new Sequencer();
   linearCounterReloadValue = new Uint8Array(1);
 
-  setSequence() {
-    this.sequencer.setSequence();
-  }
-
   reloadTimer() {
     this.sequencer.reloadTimer();
   }

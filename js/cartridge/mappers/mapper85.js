@@ -106,10 +106,6 @@ export class MapperEightyFive extends BankedMapper {
     return this.irq.active;
   }
 
-  irqClear() {
-    this.irq.active = false;
-  }
-
   reset() {
     super.reset();
     this.programRamEnabled = false;

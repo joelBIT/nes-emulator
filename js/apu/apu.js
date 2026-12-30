@@ -248,7 +248,6 @@ export class APU {
       case 0x400B:
         this.triangleChannel.setReloadValue(((data & 0x07) << 8) | (this.triangleChannel.getSequencerReload() & 0x00FF));
         this.triangleChannel.reloadTimer();
-        this.triangleChannel.setSequence();   // Here?
         this.triangleChannel.setReloadLinear();
         break;
 

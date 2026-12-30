@@ -72,10 +72,6 @@ export class BankedMapper extends Mapper {
     return this.irqActive;
   }
 
-  irqClear() {
-    this.irqActive = false;
-  }
-
   mirror() {
     return this.mirrorMode;
   }

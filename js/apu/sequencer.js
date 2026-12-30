@@ -8,7 +8,6 @@
  */
 export class Sequencer {
   sequence = new Uint32Array(1);
-  outputWaveForm = new Uint32Array(1);
   timer = new Uint16Array(1);
   reload = new Uint16Array(1);
   output = new Uint8Array(1);
@@ -51,11 +50,7 @@ export class Sequencer {
     this.timer[0] = this.reload[0];
   }
 
-  setOutputWaveForm(waveform) {
-    this.outputWaveForm[0] = waveform;
-  }
-
-  setSequence(value = this.outputWaveForm[0]) {
+  setSequence(value) {
     this.sequence[0] = value;
   }
 
@@ -65,7 +60,6 @@ export class Sequencer {
 
   reset() {
     this.sequence[0] = 0x00000000;
-    this.outputWaveForm[0] = 0x00000000;
     this.timer[0] = 0x0000;
     this.reload[0] = 0x0000;
     this.output[0] = 0x00;
