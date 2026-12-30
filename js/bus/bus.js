@@ -17,6 +17,7 @@ export class Bus {
   CONTROLLER_1 = 0;
   CONTROLLER_2 = 1;
   writes = [];                                // Contain writes made by the CPU to the APU
+  cpuCycle = 0;                               // CPU cycles since reset, the timestamp of those writes
   dma = new DMA();
   systemClock = new SystemClock();
   frameCounter = new FrameCounter();
@@ -103,6 +104,13 @@ export class Bus {
         cpu.setIRQLine(this.cartridge.irqState() || this.frameCounter.irq || this.apuStatus.irq);
         cpu.clock();
       }
+    }
+
+    if (this.systemClock.isTimeToClockCPU()) {
+      for (const write of this.writes) {
+        write.cycle = this.cpuCycle;
+      }
+      this.cpuCycle++;
     }
 
     this.systemClock.increment();
@@ -202,6 +210,7 @@ export class Bus {
     this.dmcEnabled = false;
     this.dmcBanks = [];
     this.stallCycles = 0;
+    this.cpuCycle = 0;
     for (let i = 0; i < this.controllers.length; i++) {
       this.controllers[i].reset();
     }

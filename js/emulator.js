@@ -33,13 +33,15 @@ function tick(now) {
 }
 
 function runFrame() {
+  const writes = [];                  // The frame's writes to the APU, each with the CPU cycle it was made on
   do {
-    let writes = bus.clock();
-    if (writes.length > 0) {          // Check if any writes to the APU has been performed
-      postMessage(writes.pop());      // If yes, post the address and data to the APU via main thread
+    const newWrites = bus.clock();
+    if (newWrites.length > 0) {
+      writes.push(...newWrites);
     }
   } while (!ppu.isFrameCompleted());
   ppu.frameComplete = false;
+  postMessage({writes, end: bus.cpuCycle});     // To the APU via the main thread, also when there are no writes
 }
 
 /**

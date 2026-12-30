@@ -43,7 +43,10 @@ class LowPassFilter {
  * In turn, an AudioWorkletNode based on it runs on the main thread.
  */
 export class NesApuProcessor extends AudioWorkletProcessor {
-  audioSamples = [];
+  queue = [];             // Writes waiting for their moment
+  offset = null;          // Added to a write's CPU cycle to get the cycle on this thread's clock when it is due
+  clocks = 0;             // NES clocks run on this thread, three per CPU cycle
+  DELAY = 71591;          // CPU cycles (40 ms) from the arrival of a frame until its end is heard
   apu = new APU();
   SOUND_VOLUME = 1.5;     // increase sound volume by a factor of 1.5
   filters = [new HighPassFilter(90), new HighPassFilter(440), new LowPassFilter(14000)];    // As in the NES
@@ -60,7 +63,37 @@ export class NesApuProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.port.onmessage = (e) => {
-      this.apu.write(e.data.address, e.data.data, e.data.pages);
+      if (e.data.writes) {
+        this.schedule(e.data);
+      } else if (e.data.data === 'reset') {
+        this.reset();
+      }
+    }
+  }
+
+  /**
+   * A frame's writes arrive all at once, so they are queued and applied with the spacing the CPU made them with. The
+   * emulator and the sound card do not run at exactly the same rate, so the offset between their clocks is adjusted a
+   * little every frame. After a longer break, such as a hidden tab, it is set anew.
+   */
+  schedule({writes, end}) {
+    const now = this.clocks / 3;
+    const lead = end + this.offset - now;
+    if (this.offset === null || lead < 0 || lead > 2 * this.DELAY) {
+      this.offset = now + this.DELAY - end;
+    } else {
+      this.offset += (this.DELAY - lead) * 0.005;
+    }
+    for (const write of writes) {
+      write.due = (write.cycle + this.offset) * 3;      // Fixed now, so that the spacing within a frame is kept
+      this.queue.push(write);
+    }
+  }
+
+  applyDueWrites() {
+    while (this.queue.length > 0 && this.queue[0].due <= this.clocks) {
+      const {address, data, pages} = this.queue.shift();
+      this.apu.write(address, data, pages);
     }
   }
 
@@ -70,32 +103,29 @@ export class NesApuProcessor extends AudioWorkletProcessor {
   process(inputs, outputs, parameters) {
     const output = outputs[0];
 
-    // Synchronising with Audio
-    while (this.audioSamples.length < 2048) {
+    // Runs the APU just far enough to fill this block, applying each write when its time has come
+    const length = output[0].length;
+    for (let i = 0; i < length;) {
+      this.applyDueWrites();
       this.apu.clock();
+      this.clocks++;
       this.audioTime += this.audioTimePerNesClock;
       if (this.audioTime >= this.audioTimePerSystemSample) {
         this.audioTime -= this.audioTimePerSystemSample;
         const sample = this.filters.reduce((value, filter) => filter.apply(value), this.apu.mixedOutputSample());
-        this.audioSamples.push(this.SOUND_VOLUME * sample);
-      }
-    }
-
-    if (this.audioSamples.length >= 128) {
-      output.forEach((channel) => {
-        const samples = this.audioSamples.splice(0, channel.length);
-
-        for (let i = 0; i < channel.length; i++) {
-          channel[i] = samples[i];
+        for (const channel of output) {
+          channel[i] = this.SOUND_VOLUME * sample;
         }
-      });
+        i++;
+      }
     }
 
     return true;
   }
 
   reset() {
-    this.audioSamples = [];
+    this.queue = [];
+    this.offset = null;
     this.apu.reset();
     this.audioTime = 0.0;
   }
