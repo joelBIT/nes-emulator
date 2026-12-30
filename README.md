@@ -217,7 +217,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 :video_game: <b>Controls</b>
 - Support for controller 1 and 2
 - Gamepads are supported: the first one used is controller 1 and the next is controller 2. The D-pad or left stick moves, the lower or right face button is A, the left or upper one is B, and Select and Start are the pad's own.
-- It is possible to configure controller 1 and 2 (configuration is stored in local storage)
+- It is possible to configure controller 1 and 2, both keys and gamepad buttons (configuration is stored in local storage)
 - read_joy3 tests passes :heavy_check_mark:
   - count_errors.nes :heavy_check_mark:
   - count_errors_fast.nes :heavy_check_mark:

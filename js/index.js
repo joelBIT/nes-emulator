@@ -166,24 +166,46 @@ window.addEventListener("keydown", keyDownEventLogger);
  * |**********************|
  */
 
-// The controller's bit for each button of the browser's standard layout. Either of the lower and right face buttons is A,
-// and either of the left and upper ones B.
-const GAMEPAD_BUTTONS = [
-  [0, 0x80], [1, 0x80], [2, 0x40], [3, 0x40],       // A, A, B, B
-  [8, 0x20], [9, 0x10],                             // Select, Start
-  [12, 0x08], [13, 0x04], [14, 0x02], [15, 0x01]    // Up, down, left, right
-];
+// The bit of the controller's status word for each of its buttons
+const PAD_ACTIONS = {A: 0x80, B: 0x40, Select: 0x20, Start: 0x10, Up: 0x08, Down: 0x04, Left: 0x02, Right: 0x01};
+
+// Which gamepad buttons press them unless the player has chosen others, numbered as in the browser's standard layout.
+// Either of the lower and right face buttons is A, and either of the left and upper ones B.
+const DEFAULT_PAD_BINDINGS = {A: [0, 1], B: [2, 3], Select: [8], Start: [9], Up: [12], Down: [13], Left: [14], Right: [15]};
+const PAD_BUTTON_NAMES = ['Bottom', 'Right', 'Left', 'Top', 'L1', 'R1', 'L2', 'R2', 'Select', 'Start', 'L3', 'R3',
+  'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Home'];
 const STICK_THRESHOLD = 0.5;                // How far the left stick has to be pushed to count as a direction
 
+const padBindings = [loadPadBindings(0), loadPadBindings(1)];     // For player 1 and player 2
+const heldPadButtons = new Map();           // What each gamepad had held down when last read, by its index
 const playerPads = [null, null];            // Which gamepad each player has, by its index
 let sentPadButtons = [0, 0];                // As last sent to the emulator
 let pollingGamepads = false;
 
-function gamepadButtons(pad) {
+/**
+ * @returns {object}    the gamepad buttons of each of the player's controller buttons, as saved or else the default ones
+ */
+function loadPadBindings(player) {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(`gamepad${player + 1}`));
+  } catch (error) {
+    console.log(error);
+  }
+  return Object.fromEntries(Object.entries(DEFAULT_PAD_BINDINGS).map(([action, standard]) => {
+    const chosen = saved?.[action];
+    return [action, Array.isArray(chosen) && chosen.every(Number.isInteger) ? chosen : standard];
+  }));
+}
+
+/**
+ * @returns {number}    the controller buttons the gamepad holds down. The left stick is always the D-pad.
+ */
+function gamepadButtons(pad, bindings) {
   let buttons = 0;
-  for (const [index, bit] of GAMEPAD_BUTTONS) {
-    if (pad.buttons[index]?.pressed) {
-      buttons |= bit;
+  for (const [action, indexes] of Object.entries(bindings)) {
+    if (indexes.some(index => pad.buttons[index]?.pressed)) {
+      buttons |= PAD_ACTIONS[action];
     }
   }
   const [x = 0, y = 0] = pad.axes;
@@ -220,9 +242,19 @@ function readGamepads() {
     }
   }
 
-  const buttons = playerPads.map(index => {
+  for (const pad of pads) {
+    const held = pad.buttons.flatMap((button, index) => button.pressed ? [index] : []);
+    const pressed = held.find(index => !heldPadButtons.get(pad.index)?.includes(index));
+    heldPadButtons.set(pad.index, held);
+    if (dialog.open && pressed !== undefined) {
+      bindPadButton(pressed);
+    }
+  }
+
+  const buttons = playerPads.map((index, player) => {
     const pad = pads.find(candidate => candidate.index === index);
-    return pad && !dialog.open ? gamepadButtons(pad) : 0;     // Nothing is meant for the game while the dialog is open
+    // Nothing is meant for the game while the dialog is open
+    return pad && !dialog.open ? gamepadButtons(pad, padBindings[player]) : 0;
   });
   if (buttons.some((value, player) => value !== sentPadButtons[player])) {
     sentPadButtons = buttons;
@@ -355,6 +387,8 @@ showButton.addEventListener("click", () => {
     }
   }
 
+  chosenPadBindings = structuredClone(padBindings);     // Changes take effect when saved
+  showPadBindings();
   worker.postMessage({ event: 'releaseAll' });    // A button held down now is not held in the dialog
   dialog.showModal();
   dialog.classList.remove('hidden');
@@ -372,8 +406,8 @@ closeButton.addEventListener("click", () => {
 
 // Sent however the dialog was closed, also with the Escape key
 dialog.addEventListener('close', () => {
-  for (const key of keys) {
-    key.classList.remove('missing');
+  for (const field of [...keys, ...padFields]) {
+    field.classList.remove('missing');
   }
   dialog.classList.add('hidden');
 });
@@ -393,6 +427,13 @@ saveButton.addEventListener("click", (event) => {
     }
   }
 
+  for (const field of padFields) {
+    if (!field.value) {
+      missingValue = true;
+      field.classList.add('missing');
+    }
+  }
+
   if (missingValue) {
     alert("Missing configuration");
     event.preventDefault();
@@ -407,6 +448,11 @@ saveButton.addEventListener("click", (event) => {
     }
   }
 
+  chosenPadBindings.forEach((bindings, player) => {
+    padBindings[player] = bindings;
+    localStorage.setItem(`gamepad${player + 1}`, JSON.stringify(bindings));
+  });
+
   sendControllerConfiguration();
   worker.postMessage({ event: 'releaseAll' });    // A button held down now may no longer get its release
   dialog.close();
@@ -419,6 +465,50 @@ for (const key of keys) {
   key.addEventListener('keydown', setKeyCode);
   key.addEventListener('keyup', restoreBindingIfKeyCodeMissing);
   key.addEventListener('keyup', bindShift);
+}
+
+/**
+ * Next to each key's field there is one for the gamepad. While it has focus, the next button pressed on a gamepad is
+ * bound to it.
+ */
+const padFields = [...keys].map(key => {
+  const field = document.createElement('input');
+  field.type = 'text';
+  field.readOnly = true;
+  field.className = 'pad';
+  field.title = 'Select, then press a button on the gamepad';
+  field.player = key.id.endsWith('2') ? 1 : 0;
+  field.action = key.id.replace('Arrow', '').replace('2', '');
+  field.setAttribute('aria-label', `Player ${field.player + 1} ${field.action}, gamepad button`);
+  key.after(field);
+  return field;
+});
+
+let chosenPadBindings = structuredClone(padBindings);     // As shown in the dialog, not in effect until saved
+
+function showPadBindings() {
+  for (const field of padFields) {
+    field.value = chosenPadBindings[field.player][field.action]
+      .map(index => PAD_BUTTON_NAMES[index] ?? `Button ${index}`).join(', ');
+  }
+}
+
+/**
+ * Binds a gamepad button to the field that has focus, if it is one of the gamepad's, and takes it from the player's
+ * other controller buttons.
+ */
+function bindPadButton(index) {
+  const field = document.activeElement;
+  if (!padFields.includes(field)) {
+    return;
+  }
+  const bindings = chosenPadBindings[field.player];
+  for (const action of Object.keys(bindings)) {
+    bindings[action] = bindings[action].filter(other => other !== index);
+  }
+  bindings[field.action] = [index];
+  field.classList.remove('missing');
+  showPadBindings();
 }
 
 /**

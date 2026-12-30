@@ -62,21 +62,26 @@ body {
     dialog {
         opacity: 0;
 
+        .bindings-help {
+            padding: 1rem 1.5rem;
+            contain: inline-size;       /* Wraps to the width of the controllers instead of widening the dialog */
+        }
+
         .player1-controller, .player2-controller {
             display: flex;
             flex-direction: column;
             margin-bottom: 3rem;
             align-self: self-end;
-            padding-right: 1.5rem;
+            padding: 0 1.5rem;
 
             article {
                 display: flex;
                 justify-content: flex-end;
 
-                & .key {
+                & .key, & .pad {
                     align-self: center;
                     height: 20%;
-                    width: 50%;
+                    width: 7.5rem;
                     margin-left: 0.5rem;
                 }
             }
