@@ -137,6 +137,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 69: JxROM
       - Mapper 71: Camerica and Codemasters
       - Mapper 79: NINA-03 and NINA-06
+      - Mapper 87: Jaleco and Konami CHR switching
 
 <br><br>
         
