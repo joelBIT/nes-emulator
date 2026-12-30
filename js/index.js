@@ -15,22 +15,24 @@ let userInteraction = false;
 
 
 /**
- * The control of the canvas is transferred to the NES worker thread when the page has been loaded. As a result, the
+ * The control of the canvas is transferred to the NES worker thread as soon as this script runs. As a result, the
  * worker thread takes care of the graphical processing and the player can interact with the interface without noticing
- * too much lag. The Audio Context and Audio Source are also initialized when the page has loaded.
+ * too much lag. This has to be the first message to the worker: messages arrive in the order they are sent, and a ROM
+ * cannot be run before there is a canvas to draw on. The script is at the end of the body, so the canvas exists.
  */
-window.onload = () => {
-  const canvas = document.getElementById("canvas").transferControlToOffscreen();
-  worker.postMessage({ canvas: canvas }, [canvas]);
+const canvas = document.getElementById("canvas").transferControlToOffscreen();
+worker.postMessage({ canvas: canvas }, [canvas]);
 
-  audioContext = new AudioContext();
-  nesWorkletNode = audioContext.audioWorklet.addModule('js/apu-worklet.js', { credentials: "omit" }).then(() => {
-    nesWorkletNode = new AudioWorkletNode(audioContext, "apu-worklet");
-    nesWorkletNode.connect(audioContext.destination);
-    const source = audioContext.createBufferSource();
-    source.buffer = audioContext.createBuffer(2, audioContext.sampleRate, audioContext.sampleRate);
-  }).catch(error => console.log(error));
-};
+/**
+ * The Audio Context and Audio Source are also initialized straight away.
+ */
+audioContext = new AudioContext();
+audioContext.audioWorklet.addModule('js/apu-worklet.js', { credentials: "omit" }).then(() => {
+  nesWorkletNode = new AudioWorkletNode(audioContext, "apu-worklet");
+  nesWorkletNode.connect(audioContext.destination);
+  const source = audioContext.createBufferSource();
+  source.buffer = audioContext.createBuffer(2, audioContext.sampleRate, audioContext.sampleRate);
+}).catch(error => console.log(error));
 
 /**
  * Messages from the emulator are either errors to show the player or writes to pass on to the APU. The handler is set
@@ -50,8 +52,6 @@ worker.onmessage = function(message) {
  */
 document.addEventListener("DOMContentLoaded", async (event) => {
   if (gameId) {
-    const controllerConfiguration = setControllerConfiguration();
-    worker.postMessage({ event: 'configuration', data: controllerConfiguration });
     await getRom();
   }
 });
@@ -119,6 +119,7 @@ document.getElementById("nesfile").addEventListener('change', input => {
 
   const controllerConfiguration = setControllerConfiguration();
   worker.postMessage({ event: 'configuration', data: controllerConfiguration });
+  startButton.classList.add('hidden');      // A file picked by the player replaces the downloaded game
 
   const fileReader = new FileReader();
   fileReader.addEventListener('load', readFile);
@@ -277,8 +278,11 @@ function removeKeyWhereAlreadyUsed(event) {
 
 const startButton = document.querySelector(".start-button");    // Start loaded rom
 
+let downloadedRom = null;     // The game named by the 'id' query parameter, waiting for the player to start it
+
 /**
- * Retrieves and loads a ROM based on the 'id' query parameter, if such exists.
+ * Downloads the game named by the 'id' query parameter. It is not run until the player presses "Start Game", as the
+ * browser does not allow sound before the player has interacted with the page.
  */
 async function getRom() {
     const url = `https://tnkcekyijuynctkddkwy.supabase.co/storage/v1/object/public/roms//${gameId}.nes?download`;
@@ -288,28 +292,18 @@ async function getRom() {
         throw new Error(`Could not download the game (HTTP ${response.status})`);
       }
       const rom = new Uint8Array(await response.arrayBuffer());     // Waits for the whole file
-      worker.postMessage({event: 'readFile', data: rom});
-      startButton.classList.remove('hidden');
+      if (!document.getElementById("nesfile").files.length) {       // The player may have picked a file meanwhile
+        downloadedRom = rom;
+        startButton.classList.remove('hidden');
+      }
     } catch (error) {
       console.log(error);
     }
 }
 
 startButton.addEventListener('click', () => {
-    getRom();
-    window.location.reload();
+  audioContext.resume();
+  worker.postMessage({ event: 'configuration', data: setControllerConfiguration() });
+  worker.postMessage({ event: 'readFile', data: downloadedRom });
+  startButton.classList.add('hidden');
 });
-
-/**
- * Reload page once to get game from cache when downloaded, if necessary.
- */
-(() => {
-  if (window.localStorage) {
-      if (!localStorage.getItem('reload')) {
-          localStorage['reload'] = true;
-          window.location.reload();
-      } else {
-          localStorage.removeItem('reload');
-      }
-  }
-})(); // Calling anonymous function here only
