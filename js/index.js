@@ -30,19 +30,25 @@ worker.postMessage({ canvas: canvas }, [canvas]);
  * The Audio Context and Audio Source are also initialized straight away.
  */
 audioContext = new AudioContext();
-audioContext.audioWorklet.addModule('js/apu-worklet.js', { credentials: "omit" }).then(() => {
-  nesWorkletNode = new AudioWorkletNode(audioContext, "apu-worklet");
-  nesWorkletNode.connect(audioContext.destination);
-  const source = audioContext.createBufferSource();
-  source.buffer = audioContext.createBuffer(2, audioContext.sampleRate, audioContext.sampleRate);
-  if (apuBacklog.writes.length > 0) {
-    nesWorkletNode.port.postMessage(apuBacklog);    // Their moment has passed, so the APU applies them at once, in order
-  }
+if (audioContext.audioWorklet) {
+  audioContext.audioWorklet.addModule('js/apu-worklet.js', { credentials: "omit" }).then(() => {
+    nesWorkletNode = new AudioWorkletNode(audioContext, "apu-worklet");
+    nesWorkletNode.connect(audioContext.destination);
+    const source = audioContext.createBufferSource();
+    source.buffer = audioContext.createBuffer(2, audioContext.sampleRate, audioContext.sampleRate);
+    if (apuBacklog.writes.length > 0) {
+      nesWorkletNode.port.postMessage(apuBacklog);    // Their moment has passed, so the APU applies them at once, in order
+    }
+    apuBacklog = null;
+  }).catch(error => {
+    apuBacklog = null;      // There will be no sound, so nothing is kept
+    console.log(error);
+  });
+} else {
+  // Browsers only offer it over HTTPS or from localhost. Everything but the sound works without it.
   apuBacklog = null;
-}).catch(error => {
-  apuBacklog = null;      // There will be no sound, so nothing is kept
-  console.log(error);
-});
+  document.querySelector('.no-sound').classList.remove('hidden');
+}
 
 /**
  * Messages from the emulator are either errors to show the player or writes to pass on to the APU. The handler is set

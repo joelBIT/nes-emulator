@@ -6,7 +6,7 @@ One way to play on this emulator is to start a local web server using the script
 ```console
 foo@bar:~$ node server.js
 ```
-from the root folder of the project. Then go to <b>localhost:8080</b> in a browser and load a game.
+from the root folder of the project. Then go to <b>localhost:8080</b> in a browser and load a game. If the page is served to another address over plain HTTP, games play without sound, as browsers only allow it over HTTPS or from localhost.
 
 
 <br><br>
