@@ -31,6 +31,9 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
   - cpu_exec_space test passes
     - test_cpu_exec_space_apu.nes :heavy_check_mark:
     - test_cpu_exec_space_ppuio.nes :heavy_check_mark:
+  - blargg_nes_cpu_test5 test passes
+    - cpu.nes :heavy_check_mark:
+    - official.nes :heavy_check_mark:
 
 <br><br>
 
