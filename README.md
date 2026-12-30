@@ -21,12 +21,6 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
     - 1.Branch_Basics.nes :heavy_check_mark:
     - 2.Backward_Branch.nes :heavy_check_mark:
     - 3.Forward_Branch.nes :heavy_check_mark:
-  - cpu_interrupts_v2 test passes
-    - 1-cli_latency.nes :heavy_check_mark:
-    - 2-nmi_and_brk.nes :heavy_check_mark:
-    - 3-nmi_and_irq.nes :heavy_check_mark:
-    - 4-irq_and_dma.nes :heavy_check_mark:
-    - 5-branch_delays_irq.nes :heavy_check_mark:
   - cpu_dummy_reads test passes
   - cpu_exec_space test passes
     - test_cpu_exec_space_apu.nes :heavy_check_mark:
@@ -96,13 +90,19 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 
 <br><br>
 
-🔌<b>Mappers</b>
+🔌<b>Mappers & Interrupts</b>
 - NTSC NES MMC3 IRQ Counter test passes
   - 1.Clocking.nes :heavy_check_mark:
   - 2.Details.nes :heavy_check_mark:
   - 3.A12_clocking.nes :heavy_check_mark:
   - 4.Scanline_timing.nes :heavy_check_mark:
   - 6.MMC3_rev_B.nes :heavy_check_mark:
+- cpu_interrupts_v2 test passes
+  - 1-cli_latency.nes :heavy_check_mark:
+  - 2-nmi_and_brk.nes :heavy_check_mark:
+  - 3-nmi_and_irq.nes :heavy_check_mark:
+  - 4-irq_and_dma.nes :heavy_check_mark:
+  - 5-branch_delays_irq.nes :heavy_check_mark:
   
 <br><br>
 
