@@ -123,6 +123,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 66: GxROM
       - Mapper 68: Sunsoft-4
       - Mapper 69: JxROM
+      - Mapper 71: Camerica and Codemasters
 
 <br><br>
         
