@@ -6,6 +6,8 @@ const worker = new Worker('js/emulator.js',{ type: "module" });
 let nesWorkletNode;
 let audioContext;
 let userInteraction = false;
+let gameStarted = false;      // Once true, the keys of the controllers belong to the game
+let gameKeys = new Set();     // Key codes bound to a controller button
 
 /**
  * |******************|
@@ -62,7 +64,18 @@ document.addEventListener("DOMContentLoaded", async (event) => {
  * |*************************|
  */
 
+/**
+ * While a game is played, its keys must not also act on the page, where Space and Enter click whatever has focus. The
+ * controller dialog keeps its keyboard handling, and so do browser shortcuts such as Ctrl+R.
+ */
+function keepFromPage(event) {
+  if (gameStarted && !dialog.open && gameKeys.has(event.code) && !event.ctrlKey && !event.metaKey) {
+    event.preventDefault();
+  }
+}
+
 const keyUpEventLogger = function(event) {
+  keepFromPage(event);      // Some browsers click a button when Space is released
   worker.postMessage({event: 'keyup', value: event.code});
 
   if (navigator.userActivation.isActive && !userInteraction) {    // A user needs to interact with the page before the audio context can be resumed
@@ -77,6 +90,7 @@ const keyDownEventLogger = function(event) {
   if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
     event.preventDefault();
   }
+  keepFromPage(event);
 };
 
 window.addEventListener("keyup", keyUpEventLogger);
@@ -111,6 +125,7 @@ document.addEventListener('visibilitychange', () => {
 function readFile(event) {
   try {
     worker.postMessage({event: 'readFile', data: event.target.result});
+    gameStarted = true;
     audioContext.resume();
   } catch (e) {
     console.log(e);
@@ -130,8 +145,7 @@ document.getElementById("nesfile").addEventListener('change', input => {
     return;
   }
 
-  const controllerConfiguration = setControllerConfiguration();
-  worker.postMessage({ event: 'configuration', data: controllerConfiguration });
+  sendControllerConfiguration();
   startButton.classList.add('hidden');      // A file picked by the player replaces the downloaded game
 
   const fileReader = new FileReader();
@@ -165,6 +179,15 @@ function setControllerConfiguration() {
   }
 
   return controllerConfiguration;
+}
+
+/**
+ * Sends the controller configuration to the emulator and remembers which keys it uses.
+ */
+function sendControllerConfiguration() {
+  const configuration = setControllerConfiguration();
+  gameKeys = new Set(configuration.map(({value}) => value));
+  worker.postMessage({ event: 'configuration', data: configuration });
 }
 
 /**
@@ -225,7 +248,7 @@ saveButton.addEventListener("click", (event) => {
     }
   }
 
-  worker.postMessage({ event: 'configuration', data: setControllerConfiguration() });
+  sendControllerConfiguration();
   worker.postMessage({ event: 'releaseAll' });    // A button held down now may no longer get its release
   dialog.close();
   dialog.classList.add('hidden');
@@ -319,7 +342,8 @@ async function getRom() {
 
 startButton.addEventListener('click', () => {
   audioContext.resume();
-  worker.postMessage({ event: 'configuration', data: setControllerConfiguration() });
+  sendControllerConfiguration();
   worker.postMessage({ event: 'readFile', data: downloadedRom });
+  gameStarted = true;
   startButton.classList.add('hidden');
 });
