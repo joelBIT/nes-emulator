@@ -41,7 +41,7 @@ audioContext.audioWorklet.addModule('js/apu-worklet.js', { credentials: "omit" }
 worker.onmessage = function(message) {
   if (message.data.event === 'error') {
     alert(message.data.message);
-    document.getElementById("nesfile").value = '';   // Lets the player pick a file again
+    document.getElementById("nesfile").value = '';   // The file was not loaded, so its name is not shown
     return;
   }
   nesWorkletNode?.port?.postMessage(message.data);   // Send address and data to APU
@@ -116,6 +116,9 @@ function readFile(event) {
     console.log(e);
   }
 }
+
+// No change event is sent for the file that is already selected, so the selection is dropped before a new one is made
+document.getElementById("nesfile").addEventListener('click', event => event.target.value = '');
 
 /**
  * Performs check if file is NES ROM. If controller configuration is stored in local storage it is sent to the emulator.
