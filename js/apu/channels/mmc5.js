@@ -1,52 +1,12 @@
 import { SquareChannel } from "./square.js";
-import { LengthCounter } from "../counter.js";
 
 /**
  * The same as the console's square channels, except that there is no sweep unit and that very short periods are not
  * silenced.
  */
 class ExpansionSquareChannel extends SquareChannel {
-  lengthCounter = new LengthCounter();
-  enabled = false;
-
-  setEnable(enable) {
-    this.enabled = enable;
-    if (!enable) {
-      this.lengthCounter.clear();
-    }
-  }
-
-  isEnabled() {
-    return this.enabled;
-  }
-
-  setHalt(halt) {
-    super.setHalt(halt);
-    this.lengthCounter.setHalt(halt);      // The same bit also stops the length counter
-  }
-
-  setCounter(index) {
-    this.lengthCounter.setCounter(index);
-  }
-
-  clockCounter() {
-    this.lengthCounter.clock(this.enabled);
-  }
-
-  clock() {
-    if (this.enabled) {
-      super.clock();
-    }
-  }
-
-  reset() {
-    super.reset();
-    this.lengthCounter.reset();
-    this.enabled = false;
-  }
-
   getOutput() {
-    if (this.lengthCounter.getCounter() > 0) {
+    if (this.active) {
       return ((this.waveform >> this.step) & 0x01) * this.envelope.getOutput();     // 0 - 15
     }
     return 0.0;
@@ -60,12 +20,13 @@ class ExpansionSquareChannel extends SquareChannel {
  * $5000, $5002, $5003: first square channel, as $4000, $4002 and $4003
  * $5004, $5006, $5007: second square channel
  * $5010: bit 0 selects the PCM read mode, $5011: the PCM level
- * $5015: bits 0 and 1 enable the square channels
+ * $5015: bits 0 and 1 enable the square channels. This is handled by MapperFive, which keeps the length counters and
+ *        reports which channels are on, see setActiveChannels()
  *
  * The PCM read mode, where the samples are picked up from the CPU's reads of cartridge memory, is not implemented.
  */
 export class Mmc5Audio {
-  FRAME_STEP = 3729;      // APU cycles between the clocks of the envelopes and length counters, about 240 Hz
+  FRAME_STEP = 3729;      // APU cycles between the clocks of the envelopes, about 240 Hz
 
   squares = [new ExpansionSquareChannel(), new ExpansionSquareChannel()];
   pcm = 0;
@@ -87,11 +48,14 @@ export class Mmc5Audio {
       if (!this.pcmReadMode && data !== 0) {      // A zero leaves the level as it was
         this.pcm = data;
       }
-    } else if (address === 0x5015) {
-      this.squares.forEach((square, i) => {
-        square.setEnable(data & (1 << i));
-      });
     }
+  }
+
+  /**
+   * @param channels    a bit for each square channel whose length counter is above zero
+   */
+  setActiveChannels(channels) {
+    this.squares.forEach((square, i) => square.setActive((channels & (1 << i)) !== 0));
   }
 
   writeSquare(square, register, data) {
@@ -106,9 +70,6 @@ export class Mmc5Audio {
       square.setReloadValue(((data & 0x07) << 8) | (square.getSequencerReload() & 0x00FF));
       square.reloadTimer();
       square.restartSequence();
-      if (square.isEnabled()) {
-        square.setCounter((data & 0xF8) >> 3);
-      }
       square.startEnvelope();
     }
   }
@@ -121,7 +82,6 @@ export class Mmc5Audio {
       this.frameCycles = 0;
       for (const square of this.squares) {
         square.clockEnvelope();
-        square.clockCounter();
       }
     }
     for (const square of this.squares) {

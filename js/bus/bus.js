@@ -24,6 +24,7 @@ export class Bus {
   frameCounter = new FrameCounter();
   apuStatus = new ApuStatus(address => this.cartridge.readByCPU(address) ?? this.openBus);
   activeChannels = 0;                         // As last sent to the audio thread
+  cartridgeChannels = 0;                      // The same for the cartridge's sound channels
   stallCycles = 0;                            // CPU cycles left to wait for the DMC to read a sample byte
   openBus = 0;                                // The last value on the CPU's data bus, read where nothing drives it
 
@@ -213,7 +214,7 @@ export class Bus {
   }
 
   /**
-   *  Tells the audio thread what the frame counter and ApuStatus did on this CPU cycle.
+   *  Tells the audio thread what the frame counter, ApuStatus and the cartridge did on this CPU cycle.
    */
   reportToAudio() {
     if (this.frameCounter.quarterFrame) {
@@ -226,6 +227,11 @@ export class Bus {
     if (this.apuStatus.startedSample >= 0) {
       this.writes.push({address: ApuEvent.DMC_SAMPLE, data: this.apuStatus.startedSample});
     }
+    const {soundChannels} = this.cartridge.getMapper();
+    if (soundChannels !== this.cartridgeChannels) {
+      this.cartridgeChannels = soundChannels;
+      this.writes.push({address: ApuEvent.CARTRIDGE_CHANNELS, data: soundChannels});
+    }
   }
 
   reset() {
@@ -236,6 +242,7 @@ export class Bus {
     this.frameCounter.reset();
     this.apuStatus.reset();
     this.activeChannels = 0;
+    this.cartridgeChannels = 0;
     this.stallCycles = 0;
     this.openBus = 0;
     this.strobe = false;

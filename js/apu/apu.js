@@ -296,6 +296,10 @@ export class APU {
         this.noiseChannel.setActive((data & 0x08) !== 0);
         break;
 
+      case ApuEvent.CARTRIDGE_CHANNELS:   // Only the MMC5 has any
+        this.mmc5.setActiveChannels(data);
+        break;
+
       case ApuEvent.FRAME:
         this.clockQuarterFrame();
         if (data) {
@@ -340,7 +344,6 @@ export class APU {
       case 0x5007:
       case 0x5010:
       case 0x5011:
-      case 0x5015:
         this.mmc5.write(address, data);
         break;
     }

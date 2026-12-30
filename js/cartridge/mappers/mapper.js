@@ -143,6 +143,12 @@ export class Mapper {
   }
 
   /**
+   * Which of the cartridge's sound channels have a length counter above zero, a bit for each. It stays zero on boards
+   * without length counters. Changes are reported to the audio thread, see ApuEvent.
+   */
+  soundChannels = 0;
+
+  /**
    * @returns {boolean} true if a write to the address goes to sound hardware on the cartridge
    */
   isSoundRegister(address) {

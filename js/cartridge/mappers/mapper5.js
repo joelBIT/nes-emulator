@@ -13,7 +13,8 @@ const EXTENDED_ATTRIBUTES = 1;    // $5104 mode in which each background tile ha
  * PPU $0000-$1FFF: CHR ROM in banks of 1, 2, 4 or 8 KB, with separate banks for 8x16 sprites and the background
  * PPU $2000-$2FFF: Each nametable is the console's memory, the ExRAM, or a single repeated tile
  *
- * The extra sound is made in the audio thread, see Mmc5Audio. Here only its length counters are kept, for $5015.
+ * The extra sound is made in the audio thread, see Mmc5Audio. Its two length counters are kept here, as $5015 lets the
+ * game ask about them, and the audio thread is told which channels they leave on.
  *
  * Example games:
  *
@@ -53,7 +54,7 @@ export class MapperFive extends Mapper {
   splitColumn = 0;
   splitY = 0;
 
-  // The sound channels' length counters, which the game can ask about
+  // The sound channels' length counters. soundChannels, in Mapper, has a bit for each that is above zero
   lengthCounters = [new LengthCounter(), new LengthCounter()];
   soundEnabled = 0;                         // $5015
   soundTicks = 0;
@@ -148,6 +149,21 @@ export class MapperFive extends Mapper {
         }
       });
     }
+    this.updateSoundChannels();
+  }
+
+  updateSoundChannels() {
+    this.soundChannels = (this.lengthCounters[0].getCounter() > 0 ? 0x01 : 0)
+        | (this.lengthCounters[1].getCounter() > 0 ? 0x02 : 0);
+  }
+
+  /**
+   * Turning channels on and off with $5015 only concerns the length counters, so it is not passed on.
+   */
+  soundWrite(address, data) {
+    if (address !== 0x5015) {
+      return super.soundWrite(address, data);
+    }
   }
 
   hasCycleCounter() {
@@ -159,6 +175,7 @@ export class MapperFive extends Mapper {
       this.soundTicks = 0;
       this.lengthCounters[0].clock(this.soundEnabled & 0x01);
       this.lengthCounters[1].clock(this.soundEnabled & 0x02);
+      this.updateSoundChannels();
     }
   }
 
@@ -202,7 +219,7 @@ export class MapperFive extends Mapper {
 
   readRegister(address) {
     if (address === 0x5015) {
-      return this.lengthCounters.reduce((status, counter, i) => status | (counter.getCounter() > 0 ? 1 << i : 0), 0);
+      return this.soundChannels;
     }
     if (address === 0x5204) {
       const status = (this.irqPending ? 0x80 : 0x00) | (this.inFrame ? 0x40 : 0x00);
@@ -442,6 +459,7 @@ export class MapperFive extends Mapper {
     this.lengthCounters.forEach(counter => counter.reset());
     this.soundEnabled = 0;
     this.soundTicks = 0;
+    this.soundChannels = 0;
     this.irqTarget = 0;
     this.irqEnabled = this.irqPending = this.inFrame = false;
     this.scanlineCounter = 0;
