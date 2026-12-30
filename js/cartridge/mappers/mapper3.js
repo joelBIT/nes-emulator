@@ -28,12 +28,7 @@ export class MapperThree extends Mapper {
   }
 
   mapReadByCPU(address) {
-    if (this.programBanks === 1) {
-      return address & 0x3FFF;
-    }
-    if (this.programBanks === 2) {
-      return address & 0x7FFF;
-    }
+    return address & 0x7FFF;      // Not banked. A 16 KB ROM appears twice, as reads wrap at the end of the ROM
   }
 
   /**

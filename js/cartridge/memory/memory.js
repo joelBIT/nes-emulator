@@ -11,8 +11,12 @@ export class Memory {
     this.data = data;
   }
 
+  /**
+   * A game can select a bank beyond the end of the chip. The chip has no line for the highest bits of such a bank
+   * number, so the address wraps around. A negative address, meaning that nothing is mapped, reads as undefined.
+   */
   read(address) {
-    return this.data[address];
+    return this.data[address % this.data.length];
   }
 
   write(address, data) {
