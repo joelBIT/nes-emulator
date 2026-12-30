@@ -100,7 +100,7 @@ export class Cartridge {
       return this.characterROM.read(this.mapper.mapReadByPPU(address));
     }
 
-    return this.characterRAM.read(address);
+    return this.characterRAM.read(this.mapper.mapCharacterRAM(address));
   }
 
   /**
@@ -112,7 +112,7 @@ export class Cartridge {
    */
   writeByPPU(address, data) {
     if (!this.mapper.hasCharacterBanks()) {
-      this.characterRAM.write(address, data);
+      this.characterRAM.write(this.mapper.mapCharacterRAM(address), data);
     }
   }
 

@@ -68,6 +68,13 @@ export class Mapper {
     return 0x00;
   }
 
+  /**
+   * Where in CHR RAM a PPU address ends up, for cartridges without CHR ROM. Overridden by mappers that bank it.
+   */
+  mapCharacterRAM(address) {
+    return address;
+  }
+
   hasCharacterBanks() {
     return this.characterBanks > 0;
   }

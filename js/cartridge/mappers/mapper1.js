@@ -31,8 +31,9 @@ export class MapperOne extends Mapper {
   writeCounter = new Uint8Array(1);
   controlRegister = new Uint8Array(1);
 
-  programBank = new Uint8Array(3);
-  characterBank = new Uint8Array(3);
+  // Kept as written. Which banks they select depends on the control register at the time of each access.
+  characterRegister = new Uint8Array(2);
+  programRegister = new Uint8Array(1);
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
@@ -42,17 +43,25 @@ export class MapperOne extends Mapper {
     return this.id;
   }
 
+  /**
+   * PRG ROM bank mode, bits 2 and 3 of the control register:
+   *  0, 1: switch 32 KB at $8000, ignoring the low bit of the bank number
+   *  2:    fix the first bank at $8000 and switch 16 KB at $C000
+   *  3:    fix the last bank at $C000 and switch 16 KB at $8000
+   */
   mapReadByCPU(address) {
-    if (this.controlRegister[0] & 0x08) {
-      if (address >= 0x8000 && address <= 0xBFFF) {
-        return this.programBank[0] * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
-      }
-      if (address >= 0xC000 && address <= 0xFFFF) {
-        return this.programBank[1] * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
-      }
-    } else {
-      return this.programBank[2] * this.THIRTY_TWO_KILOBYTES_BANK + (address & 0x7FFF);
+    const programMode = (this.controlRegister[0] >> 2) & 0x03;
+    const bank = this.programRegister[0] & 0x0F;
+
+    if (programMode < 2) {
+      return (bank >> 1) * this.THIRTY_TWO_KILOBYTES_BANK + (address & 0x7FFF);
     }
+
+    const upper = address >= 0xC000;
+    if (programMode === 2) {
+      return (upper ? bank : 0) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
+    }
+    return (upper ? this.programBanks - 1 : bank) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
   }
 
   mapWriteByCPU(address, data) {
@@ -85,27 +94,11 @@ export class MapperOne extends Mapper {
               break;
           }
         } else if (targetRegister === 1) {      // 0xA000 - 0xBFFF
-          if (this.controlRegister[0] & 0x10) {
-            this.characterBank[0] = this.shiftRegister[0] & 0x1F;      // 4K CHR Bank at PPU 0x0000
-          } else {
-            this.characterBank[0] = (this.shiftRegister[0] & 0x1E) >> 1;        // 8K CHR Bank at PPU 0x0000
-          }
+          this.characterRegister[0] = this.shiftRegister[0];
         } else if (targetRegister === 2) {      // 0xC000 - 0xDFFF
-          if (this.controlRegister[0] & 0x10) {
-            this.characterBank[1] = this.shiftRegister[0] & 0x1F;      // 4K CHR Bank at PPU 0x1000
-          }
-        } else if (targetRegister === 3) {      // 0xE000 - 0xFFFF
-          const programMode = (this.controlRegister[0] >> 2) & 0x03;
-
-          if (programMode === 0 || programMode === 1) {
-            this.programBank[2] = (this.shiftRegister[0] & 0x0E) >> 1;  // Set 32K PRG Bank at CPU 0x8000
-          } else if (programMode === 2) {
-            this.programBank[0] = 0;                              // Fix 16KB PRG Bank at CPU 0x8000 to First Bank
-            this.programBank[1] = this.shiftRegister[0] & 0x0F;   // Set 16KB PRG Bank at CPU 0xC000
-          } else if (programMode === 3) {
-            this.programBank[0] = this.shiftRegister[0] & 0x0F;                 // Set 16KB PRG Bank at CPU 0x8000
-            this.programBank[1] = this.programBanks - 1;                      // Fix 16KB PRG Bank at CPU 0xC000 to Last Bank
-          }
+          this.characterRegister[1] = this.shiftRegister[0];
+        } else {                                // 0xE000 - 0xFFFF
+          this.programRegister[0] = this.shiftRegister[0];
         }
         this.shiftRegister[0] = 0x00;
         this.writeCounter[0] = 0;
@@ -113,17 +106,18 @@ export class MapperOne extends Mapper {
     }
   }
 
+  /**
+   * Bit 4 of the control register selects two 4 KB banks, or one 8 KB bank that ignores the low bit of the number.
+   */
   mapReadByPPU(address) {
     if (this.controlRegister[0] & 0x10) {
-      if (address <= 0x0FFF) {
-        return this.characterBank[0] * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
-      }
-      if (address <= 0x1FFF) {
-        return this.characterBank[1] * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
-      }
+      return this.characterRegister[address >> 12] * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
     }
-    
-    return this.characterBank[0] * this.EIGHT_KILOBYTES_BANK + address;
+    return (this.characterRegister[0] >> 1) * this.EIGHT_KILOBYTES_BANK + address;
+  }
+
+  mapCharacterRAM(address) {
+    return this.mapReadByPPU(address);      // CHR RAM is banked the same way as CHR ROM
   }
 
   mirror() {
@@ -132,16 +126,11 @@ export class MapperOne extends Mapper {
 
   reset() {
     this.mirrorMode = Mirror.HARDWARE;
-    this.controlRegister[0] = 0x1C;
+    this.controlRegister[0] = 0x0C;     // Last bank fixed at $C000, 8 KB of character memory
     this.shiftRegister[0] = 0x00;
     this.writeCounter[0] = 0x00;
 
-    for (let i = 0; i < this.characterBank.length; i++) {
-      this.characterBank[0] = 0;
-    }
-
-    this.programBank[0] = 0;
-    this.programBank[1] = this.programBanks - 1;
-    this.programBank[2] = 0;
+    this.characterRegister.fill(0);
+    this.programRegister[0] = 0;
   }
 }
