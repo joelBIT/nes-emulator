@@ -26,6 +26,7 @@ import { MapperOneHundredEighty } from "./mappers/mapper180.js";
 import { MapperOneHundredEightyFive } from "./mappers/mapper185.js";
 import { MapperTwoHundredSix } from "./mappers/mapper206.js";
 import { MapperTwoHundredTen } from "./mappers/mapper210.js";
+import { MapperTwoHundredTwentyFive } from "./mappers/mapper225.js";
 import { MapperTwoHundredTwentyEight } from "./mappers/mapper228.js";
 import { MapperSixtyEight } from "./mappers/mapper68.js";
 
@@ -303,6 +304,9 @@ export class Cartridge {
       case 210:
         this.mapper = new MapperTwoHundredTen(this.programBanks, this.characterBanks, this.isNamco175(),
             this.header.getProgramRamBytes());
+        break;
+      case 225:
+        this.mapper = new MapperTwoHundredTwentyFive(this.programBanks, this.characterBanks);
         break;
       case 228:
         this.mapper = new MapperTwoHundredTwentyEight(this.programBanks, this.characterBanks);
