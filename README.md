@@ -143,6 +143,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 69: JxROM
       - Mapper 71: Camerica and Codemasters
       - Mapper 74: Waixing MMC3 with CHR RAM
+      - Mapper 76: Namcot 3446
       - Mapper 79: NINA-03 and NINA-06
       - Mapper 80: Taito X1-005
       - Mapper 82: Taito X1-017
