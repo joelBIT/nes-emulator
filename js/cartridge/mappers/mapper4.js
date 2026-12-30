@@ -257,6 +257,10 @@ export class MapperFour extends Mapper {
     }
   }
 
+  mapCharacterRAM(address) {
+    return this.mapReadByPPU(address);      // CHR RAM is banked the same way as CHR ROM
+  }
+
   irqState() {
     return this.irqActive;
   }
