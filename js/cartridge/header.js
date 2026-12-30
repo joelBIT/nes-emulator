@@ -76,8 +76,15 @@ export class FormatHeader {
     return this.header.getUint8(7) & 0x08;
   }
 
+  /**
+   * Some old tools wrote text such as "DiskDude!" over bytes 7-15, which turns byte 7 into a false upper nybble of the
+   * mapper number. It is only used if the header is NES 2.0, or looks like a clean iNES header: bits 2 and 3 of byte 7
+   * clear and bytes 12-15 zero.
+   */
   getMapperID() {
-    return ((this.header.getUint8(7) >> 4) << 4) | (this.header.getUint8(6) >> 4);
+    const lower = this.header.getUint8(6) >> 4;
+    const clean = (this.header.getUint8(7) & 0x0C) === 0 && this.header.getUint32(12) === 0;
+    return this.isINES2() || clean ? (this.header.getUint8(7) & 0xF0) | lower : lower;
   }
 
   getProgramRamSize() {
