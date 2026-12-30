@@ -2,7 +2,7 @@
 
 <br>
 
-One way to play on this emulator is to start a local <b>http-server</b> using the script <b>server.js</b> that I have included in the root folder. Install [http-server](https://www.npmjs.com/package/http-server) and run
+One way to play on this emulator is to start a local web server using the script <b>server.js</b> that I have included in the root folder. It only needs [Node.js](https://nodejs.org), there is nothing else to install. Run
 ```console
 foo@bar:~$ node server.js
 ```
@@ -145,8 +145,8 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 |Down | Arrow Down |
 |Left | Arrow Left |
 |Right | Arrow Right |
-| A     |	Z               |
- | B	    | X               |
+| A     |	X               |
+ | B	    | Z               |
  | Select|	A               |
  | Start	| S            |
 

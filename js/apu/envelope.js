@@ -20,15 +20,17 @@ export class Envelope {
   disabled = false;
   dividerCount = new Uint16Array(1);
   volume = new Uint16Array(1);
-  output = new Uint16Array(1);
   decayCount = new Uint16Array(1);
 
   setVolume(volume) {
     this.volume[0] = volume;
   }
 
+  /**
+   * A change of volume or of the constant volume flag is heard at once, only the decay waits for its clock.
+   */
   getOutput() {
-    return this.output[0];
+    return this.disabled ? this.volume[0] : this.decayCount[0];
   }
 
   start() {
@@ -59,11 +61,6 @@ export class Envelope {
       this.decayCount[0] = 15;
       this.dividerCount[0] = this.volume[0];
     }
-    if (this.disabled) {
-      this.output[0] = this.volume[0];
-    } else {
-      this.output[0] = this.decayCount[0];
-    }
   }
 
   reset() {
@@ -71,7 +68,6 @@ export class Envelope {
     this.disabled = false;
     this.dividerCount[0] = 0x0000;
     this.volume[0] = 0x0000;
-    this.output[0] = 0x0000;
     this.decayCount[0] = 0x0000;
   }
 }
