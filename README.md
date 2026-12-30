@@ -132,26 +132,65 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 10: MMC4
       - Mapper 11: Color Dreams
       - Mapper 13: CPROM
+      - Mapper 16: Bandai FCG and LZ93D50
+      - Mapper 18: Jaleco SS 88006 (without its sample player)
       - Mapper 19: Namco 129 and 163
+      - Mapper 21: Konami VRC4a and VRC4c
+      - Mapper 22: Konami VRC2a
+      - Mapper 23: Konami VRC2b and VRC4e
+      - Mapper 24: Konami VRC6a
+      - Mapper 25: Konami VRC2c, VRC4b and VRC4d
+      - Mapper 26: Konami VRC6b
+      - Mapper 30: UNROM 512 (without flash saving)
+      - Mapper 31: NSF-style 4 KB banking
+      - Mapper 32: Irem G-101
       - Mapper 33: Taito TC0190
       - Mapper 34: BNROM and NINA-001
       - Mapper 37: NES-ZZ, three games on an MMC3
       - Mapper 47: NES-QJ, two games on an MMC3
       - Mapper 48: Taito TC0690
+      - Mapper 64: Tengen RAMBO-1
+      - Mapper 65: Irem H3001
       - Mapper 66: GxROM
+      - Mapper 67: Sunsoft-3
       - Mapper 68: Sunsoft-4
       - Mapper 69: JxROM
+      - Mapper 70: Bandai 74161
       - Mapper 71: Camerica and Codemasters
+      - Mapper 72: Jaleco JF-17 (without its sample player)
+      - Mapper 73: Konami VRC3
       - Mapper 74: Waixing MMC3 with CHR RAM
+      - Mapper 75: Konami VRC1
       - Mapper 76: Namcot 3446
+      - Mapper 77: Irem, Napoleon Senki
+      - Mapper 78: Holy Diver and Uchuusen
       - Mapper 79: NINA-03 and NINA-06
       - Mapper 80: Taito X1-005
       - Mapper 82: Taito X1-017
+      - Mapper 85: Konami VRC7
+      - Mapper 86: Jaleco JF-13 (without its sample player)
       - Mapper 87: Jaleco and Konami CHR switching
+      - Mapper 88: Namcot 3443
+      - Mapper 89: Sunsoft-2 on Sunsoft-3
+      - Mapper 92: Jaleco JF-19 (without its sample player)
+      - Mapper 93: Sunsoft-2 on Sunsoft-3R
+      - Mapper 94: HVC-UN1ROM
+      - Mapper 95: Namcot 3425
+      - Mapper 97: Irem TAM-S1
+      - Mapper 101: Jaleco JF-10
+      - Mapper 105: NES-EVENT
       - Mapper 118: TxSROM (TKSROM and TLSROM)
       - Mapper 119: TQROM
       - Mapper 140: Jaleco JF-11 and JF-14
+      - Mapper 151: Konami VRC1 on the Vs. System (without its coin slot)
+      - Mapper 152: Bandai 74161 with screen select
+      - Mapper 153: Bandai LZ93D50 with PRG RAM
+      - Mapper 154: Namcot 3453
+      - Mapper 155: MMC1A
+      - Mapper 158: Tengen 800037
+      - Mapper 159: Bandai LZ93D50 with a 128 byte EEPROM
       - Mapper 180: UxROM with the first bank fixed
+      - Mapper 184: Sunsoft-1
       - Mapper 185: CNROM with copy protection
       - Mapper 206: DxROM (Namco 108)
       - Mapper 207: Taito X1-005, Fudou Myouou Den

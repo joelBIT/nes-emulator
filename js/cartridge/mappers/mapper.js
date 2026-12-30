@@ -194,6 +194,14 @@ export class Mapper {
   }
 
   /**
+   * A read of $6000-$7FFF on a board that handles that space itself. Undefined where no register answers, and the
+   * address is then read as mapReadByCPU() says.
+   */
+  readInProgramRAMArea(address) {
+    return undefined;
+  }
+
+  /**
    * @returns {number} where in PRG RAM an address is, if the mapper has RAM mapped there, otherwise -1
    */
   mapProgramRAM(address) {

@@ -44,6 +44,45 @@ import { MapperTwoHundredTwentySix } from "./mappers/mapper226.js";
 import { MapperTwoHundredTwentyEight } from "./mappers/mapper228.js";
 import { MapperTwoHundredThirtyTwo } from "./mappers/mapper232.js";
 import { MapperSixtyEight } from "./mappers/mapper68.js";
+import { MapperSixteen } from "./mappers/mapper16.js";
+import { MapperEighteen } from "./mappers/mapper18.js";
+import { MapperTwentyOne } from "./mappers/mapper21.js";
+import { MapperTwentyTwo } from "./mappers/mapper22.js";
+import { MapperTwentyThree } from "./mappers/mapper23.js";
+import { MapperTwentyFour } from "./mappers/mapper24.js";
+import { MapperTwentyFive } from "./mappers/mapper25.js";
+import { MapperTwentySix } from "./mappers/mapper26.js";
+import { MapperThirty } from "./mappers/mapper30.js";
+import { MapperThirtyOne } from "./mappers/mapper31.js";
+import { MapperThirtyTwo } from "./mappers/mapper32.js";
+import { MapperSixtyFour } from "./mappers/mapper64.js";
+import { MapperSixtyFive } from "./mappers/mapper65.js";
+import { MapperSixtySeven } from "./mappers/mapper67.js";
+import { MapperSeventy } from "./mappers/mapper70.js";
+import { MapperSeventyTwo } from "./mappers/mapper72.js";
+import { MapperSeventyThree } from "./mappers/mapper73.js";
+import { MapperSeventyFive } from "./mappers/mapper75.js";
+import { MapperSeventySeven } from "./mappers/mapper77.js";
+import { MapperSeventyEight } from "./mappers/mapper78.js";
+import { MapperEightyFive } from "./mappers/mapper85.js";
+import { MapperEightySix } from "./mappers/mapper86.js";
+import { MapperEightyEight } from "./mappers/mapper88.js";
+import { MapperEightyNine } from "./mappers/mapper89.js";
+import { MapperNinetyTwo } from "./mappers/mapper92.js";
+import { MapperNinetyThree } from "./mappers/mapper93.js";
+import { MapperNinetyFour } from "./mappers/mapper94.js";
+import { MapperNinetyFive } from "./mappers/mapper95.js";
+import { MapperNinetySeven } from "./mappers/mapper97.js";
+import { MapperOneHundredOne } from "./mappers/mapper101.js";
+import { MapperOneHundredFive } from "./mappers/mapper105.js";
+import { MapperOneHundredFiftyOne } from "./mappers/mapper151.js";
+import { MapperOneHundredFiftyTwo } from "./mappers/mapper152.js";
+import { MapperOneHundredFiftyThree } from "./mappers/mapper153.js";
+import { MapperOneHundredFiftyFour } from "./mappers/mapper154.js";
+import { MapperOneHundredFiftyFive } from "./mappers/mapper155.js";
+import { MapperOneHundredFiftyEight } from "./mappers/mapper158.js";
+import { MapperOneHundredFiftyNine } from "./mappers/mapper159.js";
+import { MapperOneHundredEightyFour } from "./mappers/mapper184.js";
 
 /**
  * A Cartridge contains game code and data, i.e., Program Rom, Mapper and an 8-kilobyte Pattern table. An NES cartridge
@@ -107,7 +146,7 @@ export class Cartridge {
    * replaced, as when a saved game is restored.
    */
   loadTrainer() {
-    if (this.trainer) {
+    if (this.trainer && this.programRAM.data.length >= 0x2000) {
       this.programRAM.data.set(this.trainer, 0x1000);     // $7000 within the first 8 KB bank
     }
   }
@@ -130,6 +169,10 @@ export class Cartridge {
     if (address >= 0x6000 && address <= 0x7FFF) {
       if (!this.mapper.handlesProgramRAM()) {
         return this.programRAM.read(address);
+      }
+      const value = this.mapper.readInProgramRAMArea(address);
+      if (value !== undefined) {
+        return value;
       }
     }
     return this.programROM.read(this.mapper.mapReadByCPU(address));
@@ -372,9 +415,160 @@ export class Cartridge {
       case 552:
         this.mapper = new MapperFiveHundredFiftyTwo(this.programBanks, this.characterBanks);
         break;
+      case 16:
+        if (this.header.getSubmapperID() !== 4) {
+          this.programRAM = new ProgramRAM(256);        // A serial EEPROM, saved as battery backed RAM is
+        }
+        this.mapper = new MapperSixteen(this.programBanks, this.characterBanks, this.header.getSubmapperID(),
+            this.programRAM);
+        break;
+      case 18:
+        this.mapper = new MapperEighteen(this.programBanks, this.characterBanks);
+        break;
+      case 21:
+        this.mapper = new MapperTwentyOne(this.programBanks, this.characterBanks, this.header.getSubmapperID());
+        break;
+      case 22:
+        this.mapper = new MapperTwentyTwo(this.programBanks, this.characterBanks);
+        break;
+      case 23:
+        this.mapper = new MapperTwentyThree(this.programBanks, this.characterBanks, this.header.getSubmapperID());
+        break;
+      case 24:
+        this.mapper = new MapperTwentyFour(this.programBanks, this.characterBanks);
+        break;
+      case 25:
+        this.mapper = new MapperTwentyFive(this.programBanks, this.characterBanks, this.header.getSubmapperID());
+        break;
+      case 26:
+        this.mapper = new MapperTwentySix(this.programBanks, this.characterBanks);
+        break;
+      case 30:
+        this.setMapperThirty();
+        break;
+      case 31:
+        this.mapper = new MapperThirtyOne(this.programBanks, this.characterBanks);
+        break;
+      case 32:
+        this.mapper = new MapperThirtyTwo(this.programBanks, this.characterBanks, this.header.getSubmapperID());
+        break;
+      case 64:
+        this.mapper = new MapperSixtyFour(this.programBanks, this.characterBanks);
+        break;
+      case 65:
+        this.mapper = new MapperSixtyFive(this.programBanks, this.characterBanks);
+        break;
+      case 67:
+        this.mapper = new MapperSixtySeven(this.programBanks, this.characterBanks);
+        break;
+      case 70:
+        this.mapper = new MapperSeventy(this.programBanks, this.characterBanks);
+        break;
+      case 72:
+        this.mapper = new MapperSeventyTwo(this.programBanks, this.characterBanks);
+        break;
+      case 73:
+        this.mapper = new MapperSeventyThree(this.programBanks, this.characterBanks);
+        break;
+      case 75:
+        this.mapper = new MapperSeventyFive(this.programBanks, this.characterBanks);
+        break;
+      case 77:
+        this.mapper = new MapperSeventySeven(this.programBanks, this.characterBanks);
+        break;
+      case 78:
+        // Dumps without a submapper mark Holy Diver with the bit for another nametable layout
+        this.mapper = new MapperSeventyEight(this.programBanks, this.characterBanks, this.header.getSubmapperID() === 3
+            || (this.header.getSubmapperID() !== 1 && this.header.hasAlternativeNametableLayout() !== 0));
+        this.mirror = Mirror.HORIZONTAL;                // The board is not four screen, whatever that bit says
+        break;
+      case 85:
+        this.mapper = new MapperEightyFive(this.programBanks, this.characterBanks);
+        break;
+      case 86:
+        this.mapper = new MapperEightySix(this.programBanks, this.characterBanks);
+        break;
+      case 88:
+        this.mapper = new MapperEightyEight(this.programBanks, this.characterBanks);
+        break;
+      case 89:
+        this.mapper = new MapperEightyNine(this.programBanks, this.characterBanks);
+        break;
+      case 92:
+        this.mapper = new MapperNinetyTwo(this.programBanks, this.characterBanks);
+        break;
+      case 93:
+        this.mapper = new MapperNinetyThree(this.programBanks, this.characterBanks);
+        break;
+      case 94:
+        this.mapper = new MapperNinetyFour(this.programBanks, this.characterBanks);
+        break;
+      case 95:
+        this.mapper = new MapperNinetyFive(this.programBanks, this.characterBanks);
+        break;
+      case 97:
+        this.mapper = new MapperNinetySeven(this.programBanks, this.characterBanks);
+        break;
+      case 101:
+        this.mapper = new MapperOneHundredOne(this.programBanks, this.characterBanks);
+        break;
+      case 105:
+        this.mapper = new MapperOneHundredFive(this.programBanks, this.characterBanks);
+        break;
+      case 151:
+        this.mapper = new MapperOneHundredFiftyOne(this.programBanks, this.characterBanks);
+        break;
+      case 152:
+        this.mapper = new MapperOneHundredFiftyTwo(this.programBanks, this.characterBanks);
+        break;
+      case 153:
+        this.mapper = new MapperOneHundredFiftyThree(this.programBanks, this.characterBanks);
+        this.programRAM.data.fill(0xFF);                // Famicom Jump II hangs on RAM full of zeros
+        break;
+      case 154:
+        this.mapper = new MapperOneHundredFiftyFour(this.programBanks, this.characterBanks);
+        break;
+      case 155:
+        this.mapper = new MapperOneHundredFiftyFive(this.programBanks, this.characterBanks);
+        if (this.characterBanks === 0) {
+          this.programRAM = new ProgramRAM(0x8000);
+        }
+        break;
+      case 158:
+        this.mapper = new MapperOneHundredFiftyEight(this.programBanks, this.characterBanks);
+        break;
+      case 159:
+        this.programRAM = new ProgramRAM(128);          // A serial EEPROM, saved as battery backed RAM is
+        this.mapper = new MapperOneHundredFiftyNine(this.programBanks, this.characterBanks, this.programRAM);
+        break;
+      case 184:
+        this.mapper = new MapperOneHundredEightyFour(this.programBanks, this.characterBanks);
+        break;
       default:
         throw `Mapper ${this.header.getMapperID()} is not supported`;
     }
+  }
+
+  /**
+   * The boards of Mapper 30 differ in where their register is, and in what the header's two nametable bits mean: with
+   * the one for another layout set and the other clear, the game chooses which screen is shown.
+   */
+  setMapperThirty() {
+    const submapper = this.header.getSubmapperID();
+    const registerStart = submapper === 1 || submapper === 3 || submapper === 4 || (submapper === 0 && this.hasBattery)
+        ? 0xC000 : 0x8000;
+    const vertical = this.header.isVerticalMirroring();
+    let nameTables = 'fixed';
+    if (submapper === 3) {
+      nameTables = 'switchable';
+    } else if (this.header.hasAlternativeNametableLayout() && !vertical) {
+      nameTables = 'one screen';
+    }
+    if (nameTables !== 'fixed') {
+      this.mirror = vertical ? Mirror.VERTICAL : Mirror.HORIZONTAL;     // Not four screen
+    }
+    this.mapper = new MapperThirty(this.programBanks, this.characterBanks, registerStart, nameTables);
+    this.characterRAM = new CharacterRAM(0x8000);       // Four banks of 8 KB
   }
 
   /**
