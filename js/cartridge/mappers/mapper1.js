@@ -48,10 +48,14 @@ export class MapperOne extends Mapper {
    *  0, 1: switch 32 KB at $8000, ignoring the low bit of the bank number
    *  2:    fix the first bank at $8000 and switch 16 KB at $C000
    *  3:    fix the last bank at $C000 and switch 16 KB at $8000
+   *
+   * The program register only reaches 256 KB. Boards with 512 KB (SUROM, used by Dragon Warrior III and IV) use bit 4
+   * of the first character register to choose the half, and the modes above work within that half.
    */
   mapReadByCPU(address) {
     const programMode = (this.controlRegister[0] >> 2) & 0x03;
-    const bank = this.programRegister[0] & 0x0F;
+    const half = this.programBanks > 16 ? this.characterRegister[0] & 0x10 : 0;     // First bank of the 256 KB half
+    const bank = half | (this.programRegister[0] & 0x0F);
 
     if (programMode < 2) {
       return (bank >> 1) * this.THIRTY_TWO_KILOBYTES_BANK + (address & 0x7FFF);
@@ -59,9 +63,10 @@ export class MapperOne extends Mapper {
 
     const upper = address >= 0xC000;
     if (programMode === 2) {
-      return (upper ? bank : 0) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
+      return (upper ? bank : half) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
     }
-    return (upper ? this.programBanks - 1 : bank) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
+    const last = half | (Math.min(this.programBanks, 16) - 1);
+    return (upper ? last : bank) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
   }
 
   mapWriteByCPU(address, data) {
