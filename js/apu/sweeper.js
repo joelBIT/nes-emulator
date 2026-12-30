@@ -60,8 +60,8 @@ export class Sweeper {
     if (this.timer === 0 && this.enabled && this.shift > 0 && !this.muted) {
       if (target >= 8 && this.change[0] < 0x07FF) {
         if (this.negate) {
-          channel = channel === 1 ? 1 : 0;      // Only channel 1 should subtract 1 from change[0]
-          target -= this.change[0] - channel;
+          // Channel 1 subtracts one more than channel 2, its adder negates using one's complement
+          target -= this.change[0] + (channel === 1 ? 1 : 0);
         } else {
           target += this.change[0];
         }
