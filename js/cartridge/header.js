@@ -65,7 +65,7 @@ export class FormatHeader {
   }
 
   isINES2() {
-    return this.header.getUint8(7) & 0x0C === 0x08;
+    return (this.header.getUint8(7) & 0x0C) === 0x08;
   }
 
   hasAlternativeNametableLayout() {
