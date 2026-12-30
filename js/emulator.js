@@ -15,6 +15,7 @@ const FRAME_DURATION = 1000 / 60.0988;    // Milliseconds per NTSC frame
 const TIMING_SLACK = 2;                   // Milliseconds a screen refresh may come early and still get its frame
 let lastTime;
 let owed = 0;                             // Elapsed time that has not been emulated yet
+let refreshInterval = FRAME_DURATION;     // Running average of the milliseconds between screen refreshes
 
 const SAVE_INTERVAL = 1000;               // Milliseconds between checks for unsaved progress
 let battery = null;                       // {key, ram} of the running game, if it keeps its progress
@@ -40,10 +41,11 @@ async function saveProgress() {
 }
 
 /**
- * Called once per screen refresh. Elapsed time, not the refresh rate, decides how many frames are emulated. A refresh
- * that comes on time for a 60 Hz screen or faster gets at most one, so every frame is shown (many games flicker sprites
- * on alternate frames). A later one may get two, of which only the last is seen, so that a slower screen does not slow
- * the game down. This gives full speed down to 30 refreshes per second.
+ * Called once per screen refresh. Elapsed time, not the refresh rate, decides how many frames are emulated. A screen
+ * that refreshes about 60 times a second or more gets at most one per refresh, so every frame is shown (many games
+ * flicker sprites on alternate frames), and the frame of an occasional missed refresh is dropped rather than made up,
+ * which would make the game lurch forward. Only a screen that is slower on average may get two, of which the last is
+ * seen, so that the game does not run in slow motion. This gives full speed down to 30 refreshes per second.
  *
  * @param now   timestamp in milliseconds given by requestAnimationFrame
  */
@@ -51,7 +53,9 @@ function tick(now) {
   const elapsed = now - (lastTime ?? now);
   owed += elapsed;
   lastTime = now;
-  const maxFrames = elapsed > FRAME_DURATION + TIMING_SLACK ? 2 : 1;
+  // A long pause counts as two frames at most, so that it does not pass for a slow screen
+  refreshInterval += (Math.min(elapsed, 2 * FRAME_DURATION) - refreshInterval) * 0.05;
+  const maxFrames = refreshInterval > FRAME_DURATION + TIMING_SLACK ? 2 : 1;
   for (let frames = 0; frames < maxFrames && owed >= FRAME_DURATION - TIMING_SLACK; frames++) {
     try {
       runFrame();
@@ -135,6 +139,7 @@ async function loadGame(rom) {
   bus.reset();
   lastTime = undefined;       // Start timing afresh for the new game
   owed = 0;
+  refreshInterval = FRAME_DURATION;
   animationFrameID = requestAnimationFrame(tick);
 }
 

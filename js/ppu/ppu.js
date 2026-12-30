@@ -181,6 +181,8 @@ class PPU {
        */
         
       this.cartridge.getMapper().fetchKind = Fetch.BACKGROUND;
+      // With both layers hidden the PPU reads no memory. Mappers that watch its reads, such as MMC2, must not see any.
+      const fetching = Boolean(this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites());
 
       if (this.scanline <= 0 && this.cycle === 0) {
         this.statusRegister.reset();
@@ -188,7 +190,7 @@ class PPU {
       }
 
       if (this.scanline === this.PRE_VISIBLE_FRAME_LINE && this.cycle === 337) {
-        this.skipDot = this.oddFrame && Boolean(this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites());
+        this.skipDot = this.oddFrame && fetching;
       }
 
       if (this.scanline === this.VISIBLE_FRAME_START && this.cycle === 0 && this.skipDot) {
@@ -202,16 +204,24 @@ class PPU {
         switch ((this.cycle - 1) % 8) {    // These cycles are for pre-loading the PPU with the information it needs to render the next 8 pixels
           case 0:
             this.background.loadShifter();
-            this.background.setTileID(this.readMemory(0x2000 | (this.scrollVRAM.getRegister() & 0x0FFF)));
+            if (fetching) {
+              this.background.setTileID(this.readMemory(0x2000 | (this.scrollVRAM.getRegister() & 0x0FFF)));
+            }
             break;
           case 2:
-            this.setTileAttribute();
+            if (fetching) {
+              this.setTileAttribute();
+            }
             break;
           case 4:
-            this.setTileLSB();
+            if (fetching) {
+              this.setTileLSB();
+            }
             break;
           case 6:
-            this.setTileMSB();
+            if (fetching) {
+              this.setTileMSB();
+            }
             break;
           case 7:
             this.incrementScrollX();
@@ -228,7 +238,7 @@ class PPU {
         this.transferAddressX();
       }
 
-      if (this.cycle === 338 || this.cycle === this.END_OF_SCANLINE) {
+      if (fetching && (this.cycle === 338 || this.cycle === this.END_OF_SCANLINE)) {
         this.background.setTileID(this.readMemory(0x2000 | (this.scrollVRAM.getRegister() & 0x0FFF)));
       }
 
@@ -262,7 +272,7 @@ class PPU {
         this.checkIfSpriteZeroHit();
       }
 
-      if (this.cycle === this.END_OF_SCANLINE) {
+      if (fetching && this.cycle === this.END_OF_SCANLINE) {
         this.loadSpritePatternsForNextScanline();
       }
     }   // End of VISIBLE SCAN LINES ((-1) 0 to 239)
