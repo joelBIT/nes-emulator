@@ -12,6 +12,7 @@ import { MapperFiveHundredFiftyTwo } from "./mappers/mapper552.js";
 import { MapperFortySeven } from "./mappers/mapper47.js";
 import { MapperThirtySeven } from "./mappers/mapper37.js";
 import { MapperOneHundredEighteen } from "./mappers/mapper118.js";
+import { MapperOneHundredNineteen } from "./mappers/mapper119.js";
 import { MapperSixtySix } from "./mappers/mapper66.js";
 import { MapperFour } from "./mappers/mapper4.js";
 import { MapperFive } from "./mappers/mapper5.js";
@@ -169,7 +170,7 @@ export class Cartridge {
    * @returns {number}    the data read from the given address
    */
   readByPPU(address) {
-    if (this.mapper.hasCharacterBanks()) {
+    if (!this.mapper.isCharacterRAM(address)) {
       // Nothing is read while a mapper has the memory turned off, and the data lines then stay high
       return this.characterROM.read(this.mapper.mapReadByPPU(address)) ?? 0xFF;
     }
@@ -185,7 +186,7 @@ export class Cartridge {
    * @param data        the data to be written to the given address
    */
   writeByPPU(address, data) {
-    if (!this.mapper.hasCharacterBanks()) {
+    if (this.mapper.isCharacterRAM(address)) {
       this.characterRAM.write(this.mapper.mapCharacterRAM(address), data);
     }
   }
@@ -325,6 +326,9 @@ export class Cartridge {
         break;
       case 118:
         this.mapper = new MapperOneHundredEighteen(this.programBanks, this.characterBanks);
+        break;
+      case 119:
+        this.mapper = new MapperOneHundredNineteen(this.programBanks, this.characterBanks);
         break;
       case 140:
         this.mapper = new MapperOneHundredForty(this.programBanks, this.characterBanks);

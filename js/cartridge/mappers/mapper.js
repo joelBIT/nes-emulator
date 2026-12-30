@@ -84,6 +84,13 @@ export class Mapper {
     return address;
   }
 
+  /**
+   * @returns {boolean} true if a pattern table address is in CHR RAM. Overridden by boards that have CHR ROM as well
+   */
+  isCharacterRAM(address) {
+    return !this.hasCharacterBanks();
+  }
+
   hasCharacterBanks() {
     return this.characterBanks > 0;
   }

@@ -147,6 +147,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 82: Taito X1-017
       - Mapper 87: Jaleco and Konami CHR switching
       - Mapper 118: TxSROM (TKSROM and TLSROM)
+      - Mapper 119: TQROM
       - Mapper 140: Jaleco JF-11 and JF-14
       - Mapper 180: UxROM with the first bank fixed
       - Mapper 185: CNROM with copy protection
