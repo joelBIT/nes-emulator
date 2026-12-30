@@ -116,7 +116,7 @@ body {
     
     dialog[open] {
         opacity: 1;
-        position-area: center;
+        margin: auto;       /* Centres it, the reset of all margins above would leave it in the corner */
     }
 }
 
