@@ -65,6 +65,7 @@ class PPU {
   cartridge;
   mapper;                    // The cartridge's, kept here as it is needed all the time
   watchesA12 = false;
+  watchesTiles = false;
   canvas = new Canvas();
 
   setContext(context) {
@@ -75,6 +76,7 @@ class PPU {
     this.cartridge = cartridge;
     this.mapper = cartridge.getMapper();
     this.watchesA12 = this.mapper.watchesA12();
+    this.watchesTiles = this.mapper.watchesTiles();
   }
 
   isNMI() {
@@ -342,6 +344,14 @@ class PPU {
 
   fetchTileID() {
     this.mapper.fetchKind = Fetch.BACKGROUND;
+    if (this.watchesTiles) {
+      // The last two tiles fetched on a line are the first two of the next one
+      if (this.cycle > this.END_OF_SPRITE_FETCHES) {
+        this.mapper.tileStarted((this.cycle - 321) >> 3, this.scanline + 1);
+      } else {
+        this.mapper.tileStarted((this.cycle >> 3) + 2, this.scanline);
+      }
+    }
     this.background.setTileID(this.readMemory(0x2000 | (this.scrollVRAM.getRegister() & 0x0FFF)));
   }
 

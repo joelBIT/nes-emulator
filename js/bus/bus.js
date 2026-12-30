@@ -200,6 +200,9 @@ export class Bus {
       this.writes.push({address: address, data: data});     // The APU in the audio thread follows the same sequence
     } else if (address >= 0x5000) {
       this.cartridge.writeByCPU(address, data, followsWrite);
+      if (this.cartridge.getMapper().isSoundRegister(address)) {
+        this.writes.push({address: address, data: data});     // For the channels in the audio thread
+      }
       if (this.dmcEnabled) {      // The write may have switched banks under a sample that is playing
         const pages = this.changedDMCPages();
         if (pages.length > 0) {

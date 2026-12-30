@@ -136,6 +136,30 @@ export class Mapper {
   }
 
   /**
+   * @returns {boolean} true if a write to the address goes to sound hardware on the cartridge
+   */
+  isSoundRegister(address) {
+    return false;
+  }
+
+  /**
+   * @returns {boolean} true if the mapper has to know which background tile is being fetched, see tileStarted()
+   */
+  watchesTiles() {
+    return false;
+  }
+
+  /**
+   * Called before the fetches of each background tile.
+   *
+   * @param column      the tile's place from the left edge of the screen, 0 - 33
+   * @param line        the line of the screen it will be drawn on
+   */
+  tileStarted(column, line) {
+
+  }
+
+  /**
    * Sometimes a mapper does something in the address space 0x6000 - 0x7FFF. Then this method can be used to inform
    * the cartridge that the read/write within the range 0x6000 - 0x7FFF should be done in the mapper, instead of
    * reading/writing to the cartridge program RAM.

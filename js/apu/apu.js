@@ -2,6 +2,7 @@ import { SquareChannel } from "./channels/square.js";
 import { TriangleChannel } from "./channels/triangle.js";
 import { NoiseChannel } from "./channels/noise.js";
 import { DeltaModulationChannel } from "./channels/dmc.js";
+import { Mmc5Audio } from "./channels/mmc5.js";
 
 /**
  * The sample rate for the system is 44100 Hz.
@@ -40,6 +41,9 @@ export class APU {
   dmcOutput = 0.0;
   deltaModulationChannel = new DeltaModulationChannel();
 
+  // Extra channels on the cartridge
+  mmc5 = new Mmc5Audio();
+
   /**
    * All output samples from the channels get mixed together. As in the NES, the mixing is not linear: the two square
    * channels share one output, and the triangle, noise and DMC share another, where a high DMC level makes the triangle
@@ -58,7 +62,7 @@ export class APU {
     const tnd = this.triangleOutput / 8227 + this.noiseOutput / 12241 + this.dmcOutput / 22638;
     const tndOut = tnd === 0 ? 0 : 159.79 / (1 / tnd + 100);
 
-    return squareOut + tndOut;
+    return squareOut + tndOut + (this.mmc5.active ? this.mmc5.mixedOutputSample() : 0);
   }
 
   /**
@@ -135,6 +139,10 @@ export class APU {
       this.square1Sum += this.square1Output;
       this.square2Sum += this.square2Output;
       this.summedClocks++;
+
+      if (this.mmc5.active) {
+        this.mmc5.clock();
+      }
     }
 
     this.clockCounter[0]++;
@@ -354,10 +362,23 @@ export class APU {
         }
         break;
 
-      case 0x5000:
+      case 0x5000:          // Also a register of the MMC5
         if (data === 'reset') {
           this.reset();
+        } else {
+          this.mmc5.write(address, data);
         }
+        break;
+
+      case 0x5002:
+      case 0x5003:
+      case 0x5004:
+      case 0x5006:
+      case 0x5007:
+      case 0x5010:
+      case 0x5011:
+      case 0x5015:
+        this.mmc5.write(address, data);
         break;
     }
   }
@@ -372,6 +393,7 @@ export class APU {
     this.squareChannel2.reset();
     this.squareChannel1.reset();
     this.deltaModulationChannel.reset();
+    this.mmc5.reset();
     this.frameClockCounter[0] = 0x00000000;
     this.clockCounter[0] = 0x00000000;
     this.fiveStep = false;

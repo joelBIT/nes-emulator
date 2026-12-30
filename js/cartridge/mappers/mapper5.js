@@ -1,18 +1,19 @@
 import { Mapper, Fetch } from "./mapper.js";
+import { LengthCounter } from "../../apu/counter.js";
 
 const EXTENDED_ATTRIBUTES = 1;    // $5104 mode in which each background tile has its own bank and palette
 
 /**
  * Mapper 5 is used by the ExROM boards with Nintendo's MMC5, the most capable of Nintendo's mappers.
  *
- * CPU $5000-$5BFF: Registers
+ * CPU $5000-$5BFF: Registers, of which $5000-$5015 are for sound and $5200-$5202 for the vertical split screen
  * CPU $5C00-$5FFF: 1 KB of expansion RAM (ExRAM) on the mapper itself
  * CPU $6000-$7FFF: 8 KB switchable PRG RAM bank
  * CPU $8000-$FFFF: PRG ROM or PRG RAM, in banks of 8, 16 or 32 KB
  * PPU $0000-$1FFF: CHR ROM in banks of 1, 2, 4 or 8 KB, with separate banks for 8x16 sprites and the background
  * PPU $2000-$2FFF: Each nametable is the console's memory, the ExRAM, or a single repeated tile
  *
- * The extra sound channels and the vertical split screen are not implemented.
+ * The extra sound is made in the audio thread, see Mmc5Audio. Here only its length counters are kept, for $5015.
  *
  * Example games:
  *
@@ -43,6 +44,20 @@ export class MapperFive extends Mapper {
   // What the mapper has seen written to the PPU
   tallSprites = false;
   rendering = false;
+
+  // The vertical split screen: one side of the background comes from the ExRAM and scrolls on its own
+  splitControl = 0;                         // $5200
+  splitScroll = 0;                          // $5201
+  splitBank = 0;                            // $5202
+  inSplit = false;                          // True while the tile being fetched is on the split side
+  splitColumn = 0;
+  splitY = 0;
+
+  // The sound channels' length counters, which the game can ask about
+  lengthCounters = [new LengthCounter(), new LengthCounter()];
+  soundEnabled = 0;                         // $5015
+  soundTicks = 0;
+  SOUND_FRAME_TICKS = 3 * 7458;             // PPU dots between clocks of the length counters, about 240 Hz
 
   irqTarget = 0;
   irqEnabled = false;
@@ -113,7 +128,82 @@ export class MapperFive extends Mapper {
     return this.ramProtect[0] === 2 && this.ramProtect[1] === 1;
   }
 
+  isSoundRegister(address) {
+    return address >= 0x5000 && address <= 0x5015;
+  }
+
+  writeSoundRegister(address, data) {
+    if (address === 0x5000 || address === 0x5004) {
+      this.lengthCounters[(address >> 2) & 0x01].setHalt(data & 0x20);
+    } else if (address === 0x5003 || address === 0x5007) {
+      const channel = (address >> 2) & 0x01;
+      if (this.soundEnabled & (1 << channel)) {
+        this.lengthCounters[channel].setCounter(data >> 3);
+      }
+    } else if (address === 0x5015) {
+      this.soundEnabled = data & 0x03;
+      this.lengthCounters.forEach((counter, i) => {
+        if (!(this.soundEnabled & (1 << i))) {
+          counter.clear();
+        }
+      });
+    }
+  }
+
+  hasCycleCounter() {
+    return true;
+  }
+
+  tickCycleCounter() {
+    if (++this.soundTicks === this.SOUND_FRAME_TICKS) {
+      this.soundTicks = 0;
+      this.lengthCounters[0].clock(this.soundEnabled & 0x01);
+      this.lengthCounters[1].clock(this.soundEnabled & 0x02);
+    }
+  }
+
+  watchesTiles() {
+    return true;
+  }
+
+  /**
+   * The split only works while the ExRAM is used for the background, in modes 0 and 1. $5200 has the number of tiles
+   * from the left edge where the screen is divided, and bit 6 tells which side is split off.
+   */
+  tileStarted(column, line) {
+    const threshold = this.splitControl & 0x1F;
+    const rightSide = (this.splitControl & 0x40) !== 0;
+    this.inSplit = (this.splitControl & 0x80) !== 0 && this.extendedRamMode < 2 && this.rendering
+        && (rightSide ? column >= threshold : column < threshold);
+    if (this.inSplit) {
+      this.splitColumn = column & 0x1F;
+      // A scroll of 240 or more starts among the attribute bytes, which are then drawn as tiles
+      const y = this.splitScroll + line;
+      this.splitY = this.splitScroll < 240 ? y % 240 : y & 0xFF;
+    }
+  }
+
+  isSplitBackgroundFetch() {
+    return this.inSplit && this.fetchKind === Fetch.BACKGROUND;
+  }
+
+  /**
+   * The tile or attribute byte of the split side, taken from the ExRAM. The PPU picks two bits of an attribute byte by
+   * its own scroll position, so the palette is given for all four quadrants.
+   */
+  readSplitNameTable(offset) {
+    if (offset < 0x3C0) {
+      return this.extendedRam[(this.splitY >> 3) * 32 + this.splitColumn];
+    }
+    const attribute = this.extendedRam[0x3C0 + (this.splitY >> 5) * 8 + (this.splitColumn >> 2)];
+    const shift = ((this.splitY >> 2) & 0x04) | (this.splitColumn & 0x02);
+    return ((attribute >> shift) & 0x03) * 0x55;
+  }
+
   readRegister(address) {
+    if (address === 0x5015) {
+      return this.lengthCounters.reduce((status, counter, i) => status | (counter.getCounter() > 0 ? 1 << i : 0), 0);
+    }
     if (address === 0x5204) {
       const status = (this.irqPending ? 0x80 : 0x00) | (this.inFrame ? 0x40 : 0x00);
       this.irqPending = false;
@@ -131,7 +221,9 @@ export class MapperFive extends Mapper {
   }
 
   writeRegister(address, data) {
-    if (address >= 0x5C00) {
+    if (this.isSoundRegister(address)) {
+      this.writeSoundRegister(address, data);
+    } else if (address >= 0x5C00) {
       // In the nametable modes the RAM can only be filled while the screen is drawn, at other times zero is stored
       if (this.extendedRamMode < 2) {
         this.extendedRam[address & 0x3FF] = this.inFrame ? data : 0;
@@ -172,6 +264,15 @@ export class MapperFive extends Mapper {
         case 0x5130:
           this.characterUpperBits = data & 0x03;
           break;
+        case 0x5200:
+          this.splitControl = data;
+          break;
+        case 0x5201:
+          this.splitScroll = data;
+          break;
+        case 0x5202:
+          this.splitBank = data;
+          break;
         case 0x5203:
           this.irqTarget = data;
           break;
@@ -211,6 +312,11 @@ export class MapperFive extends Mapper {
   }
 
   mapReadByPPU(address) {
+    if (this.isSplitBackgroundFetch()) {
+      // The row within the tile follows the split's own scroll, not the PPU's
+      return this.splitBank * this.FOUR_KILOBYTES_BANK + (address & 0x0FF8) + (this.splitY & 0x07);
+    }
+
     if (this.isExtendedBackgroundFetch()) {
       const bank = (this.extendedByte & 0x3F) | (this.characterUpperBits << 6);
       return bank * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
@@ -254,6 +360,9 @@ export class MapperFive extends Mapper {
 
   readNameTable(address, nameTables) {
     const offset = address & 0x3FF;
+    if (this.isSplitBackgroundFetch()) {
+      return this.readSplitNameTable(offset);
+    }
     if (this.isExtendedBackgroundFetch()) {
       if (offset < 0x3C0) {
         this.extendedByte = this.extendedRam[offset];
@@ -327,6 +436,12 @@ export class MapperFive extends Mapper {
     this.nameTableSources = 0;
     this.fillTile = this.fillPalette = 0;
     this.tallSprites = this.rendering = false;
+    this.splitControl = this.splitScroll = this.splitBank = 0;
+    this.inSplit = false;
+    this.splitColumn = this.splitY = 0;
+    this.lengthCounters.forEach(counter => counter.reset());
+    this.soundEnabled = 0;
+    this.soundTicks = 0;
     this.irqTarget = 0;
     this.irqEnabled = this.irqPending = this.inFrame = false;
     this.scanlineCounter = 0;

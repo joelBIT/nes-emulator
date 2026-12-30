@@ -14,6 +14,7 @@ import { ProgramRAM } from "./memory/ProgramRAM.js";
 import { CharacterRAM } from "./memory/characterRAM.js";
 import { MapperSixtyNine } from "./mappers/mapper69.js";
 import { MapperNine } from "./mappers/mapper9.js";
+import { MapperTen } from "./mappers/mapper10.js";
 import { MapperSixtyEight } from "./mappers/mapper68.js";
 
 /**
@@ -240,6 +241,9 @@ export class Cartridge {
         break;
       case 9:
         this.mapper = new MapperNine(this.programBanks, this.characterBanks);
+        break;
+      case 10:
+        this.mapper = new MapperTen(this.programBanks, this.characterBanks);
         break;
       case 66:
         this.mapper = new MapperSixtySix(this.programBanks, this.characterBanks);

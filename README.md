@@ -114,9 +114,10 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 2: UxROM
       - Mapper 3: CNROM
       - Mapper 4: MMC3
-      - Mapper 5: MMC5 (without its extra sound channels and vertical split screen)
+      - Mapper 5: MMC5 (without the PCM read mode of its sound)
       - Mapper 7: AxROM
       - Mapper 9: MMC2
+      - Mapper 10: MMC4
       - Mapper 66: GxROM
       - Mapper 68: Sunsoft-4
       - Mapper 69: JxROM
