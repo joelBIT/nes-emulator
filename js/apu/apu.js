@@ -137,9 +137,6 @@ export class APU {
       this.summedClocks++;
     }
 
-    this.squareChannel1.trackSweeper();
-    this.squareChannel2.trackSweeper();
-
     this.clockCounter[0]++;
   }
 

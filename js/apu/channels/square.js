@@ -95,10 +95,6 @@ export class SquareChannel {
     this.sequencer.setReloadValue(value);
   }
 
-  trackSweeper() {
-    this.sweeper.track(this.sequencer.getReloadValue());
-  }
-
   getSequencerReload() {
     return this.sequencer.getReloadValue();
   }
@@ -134,7 +130,7 @@ export class SquareChannel {
   }
 
   getOutput() {
-    if (this.lengthCounter.getCounter() > 0 && this.sequencer.getReloadValue() >= 8 && !this.sweeper.isMuted()) {
+    if (this.lengthCounter.getCounter() > 0 && !this.sweeper.isMuted(this.sequencer.getReloadValue(), this.id)) {
       return ((this.waveform >> this.step) & 0x01) * this.envelope.getOutput();     // 0 - 15
     }
     return 0.0;
