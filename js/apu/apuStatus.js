@@ -18,10 +18,36 @@ export class ApuStatus {
    */
   clock(halfFrame) {
     this.fetched = false;
-    if (halfFrame) {
-      this.lengthCounters.forEach((counter, i) => counter.clock(this.enabled[i]));
+    if (halfFrame || this.lengthWritten) {
+      this.clockLengthCounters(halfFrame);
     }
     this.clockDMC();
+  }
+
+  /**
+   * A new halt flag or length takes effect one cycle after it is written, once any clock of that cycle has been made. A
+   * length that arrives as a counter is being counted down is lost.
+   */
+  clockLengthCounters(halfFrame) {
+    this.lengthCounters.forEach((counter, i) => {
+      const counting = halfFrame && counter.getCounter() > 0;
+      if (halfFrame) {
+        counter.clock(this.enabled[i]);
+      }
+      if (this.newHalt[i] !== undefined) {
+        counter.setHalt(this.newHalt[i]);
+      }
+      if (this.newLength[i] !== undefined && !counting) {
+        counter.setCounter(this.newLength[i]);
+      }
+      this.newHalt[i] = this.newLength[i] = undefined;
+    });
+    this.lengthWritten = false;
+  }
+
+  setHalt(channel, halt) {
+    this.newHalt[channel] = halt;
+    this.lengthWritten = true;
   }
 
   /**
@@ -56,16 +82,16 @@ export class ApuStatus {
   write(address, data) {
     switch (address) {
       case 0x4000:
-        this.lengthCounters[0].setHalt((data & 0x20) !== 0);
+        this.setHalt(0, (data & 0x20) !== 0);
         break;
       case 0x4004:
-        this.lengthCounters[1].setHalt((data & 0x20) !== 0);
+        this.setHalt(1, (data & 0x20) !== 0);
         break;
       case 0x4008:
-        this.lengthCounters[2].setHalt((data & 0x80) !== 0);
+        this.setHalt(2, (data & 0x80) !== 0);
         break;
       case 0x400C:
-        this.lengthCounters[3].setHalt((data & 0x20) !== 0);
+        this.setHalt(3, (data & 0x20) !== 0);
         break;
       case 0x4003:
       case 0x4007:
@@ -73,7 +99,8 @@ export class ApuStatus {
       case 0x400F: {
         const channel = (address - 0x4003) >> 2;
         if (this.enabled[channel]) {
-          this.lengthCounters[channel].setCounter(data >> 3);
+          this.newLength[channel] = data >> 3;
+          this.lengthWritten = true;
         }
         break;
       }
@@ -93,6 +120,7 @@ export class ApuStatus {
           this.enabled[i] = (data & (1 << i)) !== 0;
           if (!this.enabled[i]) {
             counter.clear();
+            this.newLength[i] = undefined;
           }
         });
         this.irq = false;
@@ -124,6 +152,9 @@ export class ApuStatus {
   reset() {
     this.lengthCounters = Array.from({length: 4}, () => new LengthCounter());   // Square 1, square 2, triangle, noise
     this.enabled = [false, false, false, false];
+    this.newHalt = new Array(4);      // Written, but not yet in effect
+    this.newLength = new Array(4);
+    this.lengthWritten = false;
 
     this.irq = false;
     this.irqEnabled = false;
