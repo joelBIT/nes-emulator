@@ -120,6 +120,13 @@ export class FormatHeader {
     return clean ? (this.header.getUint8(7) & 0xF0) | lower : lower;
   }
 
+  /**
+   * @returns {number} which variant of the mapper's boards this is, 0 if the header does not say
+   */
+  getSubmapperID() {
+    return this.isINES2() ? this.header.getUint8(8) >> 4 : 0;
+  }
+
   getProgramRamSize() {
     return this.header.getUint8(8);
   }

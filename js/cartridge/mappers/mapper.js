@@ -182,6 +182,13 @@ export class Mapper {
   }
 
   /**
+   * Called after a write to the PRG RAM at $6000-$7FFF, for boards with registers in the same place.
+   */
+  programRAMWritten(address, data) {
+
+  }
+
+  /**
    * A read of $5000-$5FFF. Undefined where the mapper has nothing.
    */
   readRegister(address) {

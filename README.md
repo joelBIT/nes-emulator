@@ -119,6 +119,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 9: MMC2
       - Mapper 10: MMC4
       - Mapper 11: Color Dreams
+      - Mapper 34: BNROM and NINA-001
       - Mapper 66: GxROM
       - Mapper 68: Sunsoft-4
       - Mapper 69: JxROM

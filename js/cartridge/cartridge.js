@@ -16,6 +16,7 @@ import { MapperSixtyNine } from "./mappers/mapper69.js";
 import { MapperNine } from "./mappers/mapper9.js";
 import { MapperTen } from "./mappers/mapper10.js";
 import { MapperEleven } from "./mappers/mapper11.js";
+import { MapperThirtyFour } from "./mappers/mapper34.js";
 import { MapperSixtyEight } from "./mappers/mapper68.js";
 
 /**
@@ -130,6 +131,7 @@ export class Cartridge {
     if (address >= 0x6000 && address <= 0x7FFF) {
       if (!this.mapper.handlesProgramRAM()) {
         this.programRAM.write(address, data);
+        this.mapper.programRAMWritten(address, data);
         return;
       }
     }
@@ -249,6 +251,9 @@ export class Cartridge {
       case 11:
         this.mapper = new MapperEleven(this.programBanks, this.characterBanks);
         break;
+      case 34:
+        this.mapper = new MapperThirtyFour(this.programBanks, this.characterBanks, this.isNINA());
+        break;
       case 66:
         this.mapper = new MapperSixtySix(this.programBanks, this.characterBanks);
         break;
@@ -261,6 +266,15 @@ export class Cartridge {
       default:
         throw `Mapper ${this.header.getMapperID()} is not supported`;
     }
+  }
+
+  /**
+   * Mapper 34 is two boards. Submapper 1 is the NINA-001 and 2 is the BNROM. Without one, only the NINA-001 has room for
+   * more than 8 KB of character memory.
+   */
+  isNINA() {
+    const submapper = this.header.getSubmapperID();
+    return submapper === 1 || (submapper !== 2 && this.characterBanks > 1);
   }
 
   reset() {
