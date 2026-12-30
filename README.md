@@ -14,7 +14,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
  💻 <b>CPU</b>
   - All official instructions are implemented
   - nestest passes
-  - NEStress CPU tests passes
+  - NEStress CPU test passes
   - NES 6502 Timing test passes
   - NES 6502 Branch Timing test passes
     - 1.Branch_Basics.nes :heavy_check_mark:
@@ -26,6 +26,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
     - 3-nmi_and_irq.nes :heavy_check_mark:
     - 4-irq_and_dma.nes :heavy_check_mark:
     - 5-branch_delays_irq.nes :heavy_check_mark:
+  -  cpu_dummy_reads test passes
 
 <br><br>
 
