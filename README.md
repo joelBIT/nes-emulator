@@ -145,7 +145,9 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 206: DxROM (Namco 108)
       - Mapper 210: Namco 175 and 340
       - Mapper 225: ET-4310 and K-1010 multicarts
+      - Mapper 226: 76-in-1 and 42-in-1 multicarts
       - Mapper 228: Active Enterprises
+      - Mapper 232: Camerica and Codemasters Quattro
 
 <br><br>
         
