@@ -154,12 +154,8 @@ export class Bus {
     } else if (address === 0x4014) {
       this.dma.enableTransfer(data);
     } else if (address === 0x4016) {
-      if (this.controllers[this.CONTROLLER_1].getActiveButton()) {
-        this.controllerState[this.CONTROLLER_1] = this.controllers[this.CONTROLLER_1].getActiveButton();
-      }
-      if (this.controllers[this.CONTROLLER_2].getActiveButton()) {
-        this.controllerState[this.CONTROLLER_2] = this.controllers[this.CONTROLLER_2].getActiveButton();
-      }
+      this.controllerState[this.CONTROLLER_1] = this.controllers[this.CONTROLLER_1].getActiveButton();
+      this.controllerState[this.CONTROLLER_2] = this.controllers[this.CONTROLLER_2].getActiveButton();
     } else if (address === 0x4017) {
       this.frameCounter.write(data, this.systemClock.isTimeToReadBus());
       this.writes.push({address: address, data: data});     // The APU in the audio thread follows the same sequence
