@@ -3,6 +3,7 @@ import { ppu } from './ppu/ppu.js';
 import { cpu } from './cpu/cpu.js';
 import { Cartridge } from './cartridge/cartridge.js';
 import { Controller } from "./controller.js";
+import { gameKey, readSave, writeSave } from './saveStore.js';
 
 const bus = new Bus(cpu, ppu);
 const controller1 = new Controller();
@@ -14,6 +15,29 @@ const FRAME_DURATION = 1000 / 60.0988;    // Milliseconds per NTSC frame
 const TIMING_SLACK = 2;                   // Milliseconds a screen refresh may come early and still get its frame
 let lastTime;
 let owed = 0;                             // Elapsed time that has not been emulated yet
+
+const SAVE_INTERVAL = 1000;               // Milliseconds between checks for unsaved progress
+let battery = null;                       // {key, ram} of the running game, if it keeps its progress
+let loadCount = 0;                        // Tells a load that another game was chosen while it waited
+
+setInterval(saveProgress, SAVE_INTERVAL);
+
+/**
+ * Stores the battery-backed RAM of the running game, if it has changed since it was last stored.
+ */
+async function saveProgress() {
+  if (!battery?.ram.changed) {
+    return;
+  }
+  const {key, ram} = battery;
+  ram.changed = false;
+  try {
+    await writeSave(key, ram.data.slice());     // A copy, as the game keeps writing
+  } catch (error) {
+    ram.changed = true;                         // Try again later
+    console.warn('Could not save the game', error);
+  }
+}
 
 /**
  * Called once per screen refresh. Elapsed time, not the refresh rate, decides whether a frame is emulated. At most one
@@ -45,6 +69,54 @@ function runFrame() {
 }
 
 /**
+ * Puts a new cartridge into the console and starts it, with the progress saved earlier, if any.
+ */
+async function loadGame(rom) {
+  let cartridge;
+  try {
+    cartridge = new Cartridge(rom);
+  } catch (e) {
+    // A worker has no alert(), so the page shows the message. Any game already running carries on.
+    postMessage({event: 'error', message: `Could not load the game: ${e.message ?? e}`});
+    return;
+  }
+  const load = ++loadCount;
+  cancelAnimationFrame(animationFrameID);
+  await saveProgress();                 // The game that was running
+
+  let newBattery = null;
+  if (cartridge.hasBattery) {
+    const key = gameKey(rom);
+    try {
+      const saved = await readSave(key);
+      if (saved) {
+        cartridge.programRAM.data.set(saved);
+      }
+      newBattery = {key, ram: cartridge.programRAM};
+    } catch (error) {
+      // Saving is left off, so that an earlier save is not overwritten with an empty one
+      console.warn('Could not read the saved game', error);
+    }
+  }
+  if (load !== loadCount) {
+    return;
+  }
+  battery = newBattery;
+
+  postMessage({address: 0x5000, data: 'reset'});      // Reset the APU
+  bus.insertCartridge(cartridge);
+
+  if (!bus.hasController()) {
+    bus.addController(controller1);
+    bus.addController(controller2);
+  }
+  bus.reset();
+  lastTime = undefined;       // Start timing afresh for the new game
+  owed = 0;
+  animationFrameID = requestAnimationFrame(tick);
+}
+
+/**
  * This class is a worker thread handling the communication between the user interface and the NES. Conceptually, this
  * class can be viewed as the NES console. A player puts in a cartridge into the console, or press buttons on a
  * controller. That player interaction with the console is handled in this class. The Bus class is used for
@@ -59,27 +131,10 @@ self.onmessage = function(message) {
       setControllerButtons();
       break;
     case 'readFile':
-      const rom = new Uint8Array(message.data.data);
-      let cartridge;
-      try {
-        cartridge = new Cartridge(rom);
-      } catch (e) {
-        // A worker has no alert(), so the page shows the message. Any game already running carries on.
-        postMessage({event: 'error', message: `Could not load the game: ${e.message ?? e}`});
-        return;
-      }
-      cancelAnimationFrame(animationFrameID);
-      postMessage({address: 0x5000, data: 'reset'});      // Reset the APU
-      bus.insertCartridge(cartridge);
-
-      if (!bus.hasController()) {
-        bus.addController(controller1);
-        bus.addController(controller2);
-      }
-      bus.reset();
-      lastTime = undefined;       // Start timing afresh for the new game
-      owed = 0;
-      animationFrameID = requestAnimationFrame(tick);
+      loadGame(new Uint8Array(message.data.data));
+      break;
+    case 'save':
+      saveProgress();
       break;
     case 'keyup':
       keyUp(message.data.value);

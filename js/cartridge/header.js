@@ -60,6 +60,10 @@ export class FormatHeader {
     return (this.header.getUint8(6) & 0x01) ? Mirror.VERTICAL : Mirror.HORIZONTAL;
   }
 
+  hasBattery() {
+    return (this.header.getUint8(6) & 0x02) !== 0;
+  }
+
   hasTrainer() {
     return this.header.getUint8(6) & 0x04;
   }
