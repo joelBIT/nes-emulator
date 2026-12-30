@@ -94,6 +94,60 @@ class PPU {
     this.nmi = false;
   }
 
+  /**
+   * @returns {boolean} true while the screen is being drawn, when the PPU is using its own memory and addresses
+   */
+  isDrawing() {
+    return this.maskRegister.rendering && this.scanline < this.POST_RENDER_IDLE_LINE;
+  }
+
+  /**
+   * $2007 moves the VRAM address after each access. While the screen is drawn the circuits that step it through the
+   * background are in use instead, and it moves on to the next tile and the next row of pixels at the same time.
+   */
+  incrementAddressVRAM() {
+    if (this.isDrawing()) {
+      this.scrollVRAM.incrementScrollX();
+      this.scrollVRAM.incrementScrollY();
+    } else {
+      this.scrollVRAM.setRegister(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
+    }
+  }
+
+  /**
+   * What $2004 gives. While the visible lines are drawn, it is the sprite memory the PPU is reading at that moment.
+   */
+  readDataOAM() {
+    if (!this.isDrawing() || this.scanline < this.VISIBLE_FRAME_START) {
+      return this.foreground.getOAM();
+    }
+    const {secondaryOAM} = this.foreground.OAM;
+    if (this.cycle >= 1 && this.cycle <= 64) {
+      return 0xFF;      // The list of the next line's sprites is being cleared
+    }
+    if (this.cycle > 64 && this.cycle <= this.END_OF_VISIBLE_SCANLINE) {
+      return this.foreground.OAM.evaluationByte((this.cycle - 65) >> 1, this.scanline,
+          this.controlRegister.getSpriteSizeInRows());
+    }
+    if (this.cycle > this.END_OF_VISIBLE_SCANLINE && this.cycle <= this.END_OF_SPRITE_FETCHES) {
+      const dot = this.cycle - this.RESET_X_POSITION;     // Y, tile and attributes of each sprite, then X for the rest
+      return secondaryOAM[(dot >> 3) * this.SPRITE_BYTES + Math.min(dot & 0x07, 3)];
+    }
+    return secondaryOAM[0];
+  }
+
+  /**
+   * A write to $2004. While the screen is drawn nothing is stored, and OAMADDR moves on to another sprite.
+   */
+  writeDataOAM(data) {
+    if (this.isDrawing()) {
+      this.foreground.writeAddressOAM(this.foreground.OAM.getAddress() + this.SPRITE_BYTES);
+    } else {
+      this.foreground.writeOAM(data);
+      this.foreground.incrementAddressOAM();
+    }
+  }
+
   incrementScrollX() {
     if (this.maskRegister.rendering) {
       this.scrollVRAM.incrementScrollX();
@@ -388,9 +442,7 @@ class PPU {
    * @returns {boolean} true if A12 is high on this dot
    */
   getA12() {
-    const rendering = this.scanline < this.POST_RENDER_IDLE_LINE
-      && (this.maskRegister.rendering);
-    if (!rendering) {
+    if (!this.isDrawing()) {
       return (this.scrollVRAM.getRegister() & 0x1000) !== 0;
     }
     // The idle dot that starts each line, the last one here, already has the background's pattern address on the bus
@@ -469,8 +521,8 @@ class PPU {
    */
   searchForSpriteOverflow() {
     const oam = this.foreground.OAM;
-    if (this.cycle === 65) {
-      oam.startOverflowSearch();
+    if (this.cycle === 65) {      // The same start as for the search for the sprites to draw, see clockEndOfLine()
+      oam.startEvaluation(this.maskRegister.rendering ? oam.getAddress() : 0);
     }
     if (this.cycle >= 65 && this.cycle < 256 && this.cycle % 2 === 1
         && (this.maskRegister.rendering)) {
@@ -514,8 +566,7 @@ class PPU {
       case 0x0003: // OAM Address
         break;
       case 0x0004: // OAM Data
-        // Bits 2-4 of a sprite's attribute byte do not exist
-        this.driveOpenBus(this.foreground.getOAM() & ((this.foreground.OAM.getAddress() & 0x03) === 2 ? 0xE3 : 0xFF), 0xFF);
+        this.driveOpenBus(this.readDataOAM(), 0xFF);
         break;
       case 0x0005: // Scroll
         break;
@@ -532,7 +583,7 @@ class PPU {
           driven = 0x3F;      // Palette entries are six bits wide
           this.dataBuffer = this.readMemory(vramAddress - 0x1000);
         }
-        this.scrollVRAM.setRegister(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
+        this.incrementAddressVRAM();
         this.driveOpenBus(data, driven);
         break;
     }
@@ -607,8 +658,7 @@ class PPU {
         this.foreground.writeAddressOAM(data);
         break;
       case 0x0004: // OAM Data
-        this.foreground.writeOAM(data);
-        this.foreground.incrementAddressOAM();
+        this.writeDataOAM(data);
         break;
       case 0x0005: // Scroll
         if (this.addressLatch === 0) {
@@ -634,7 +684,7 @@ class PPU {
       case 0x0007: // PPU Data
         this.cartridge.getMapper().fetchKind = Fetch.DATA;
         this.writeMemory(this.scrollVRAM.getRegister(), data);
-        this.scrollVRAM.setRegister(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
+        this.incrementAddressVRAM();
         break;
     }
   }

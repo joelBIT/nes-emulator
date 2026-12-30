@@ -37,6 +37,7 @@ export class OAM {
   OAM = new Uint8Array(0x100);     // Contains approximately 64 sprites (256 bytes), where each sprite's information occupies 4 bytes
   secondaryOAM = new Uint8Array(0x20);   // Stores information about up to 8 sprites
   address = new Uint8Array(1);    // Some ports may access the OAM directly on this address
+  evaluationStart = 0;  // Where in OAM the search for the next line's sprites begins, see startEvaluation()
   spriteCount = 0;    // How many sprites we find from the OAM that are going to be rendered on the next scanline, fill secondaryOAM with those
   ATTRIBUTES_BYTE = 2;
   SPRITE_BYTES = 4;
@@ -51,8 +52,65 @@ export class OAM {
   searchFound = 0;      // Sprites found on the line so far
   searchBusy = 0;       // Steps left of copying a sprite that was found
 
-  startOverflowSearch() {
-    this.searchSprite = this.searchByte = this.searchFound = this.searchBusy = 0;
+  /**
+   * The search for the sprites of the next line starts from OAMADDR, which is normally zero. The sprite found there is
+   * treated as sprite zero. From an address that is not a multiple of four, the bytes there are taken to be a sprite.
+   *
+   * @param address     OAMADDR as the search starts
+   */
+  startEvaluation(address) {
+    this.evaluationStart = address;
+    this.searchSprite = address >> 2;
+    this.searchByte = address & 0x03;
+    this.searchFound = this.searchBusy = 0;
+  }
+
+  isOnLine(y, scanline, spriteSize) {
+    const row = scanline - y;
+    return row >= 0 && row < spriteSize;
+  }
+
+  /**
+   * Where the search goes after the sprite at an address. A search that started between two sprites gets back in step
+   * at the first one that is not on the line, judging one that was copied by its last byte.
+   */
+  nextAddress(address, scanline, spriteSize, copied) {
+    const next = address + this.SPRITE_BYTES;
+    return copied && this.isOnLine(this.OAM[(address + this.X_BYTE) & 0xFF], scanline, spriteSize) ? next : next & ~0x03;
+  }
+
+  /**
+   * The byte the search is reading on one of its steps (two PPU dots), which is what $2004 gives the CPU meanwhile.
+   *
+   * @param step    counted from the start of the search
+   */
+  evaluationByte(step, scanline, spriteSize) {
+    let found = 0;
+    let address = this.evaluationStart;
+    while (address < this.OAM_BYTES) {
+      const y = this.OAM[address];
+      if (step-- === 0) {
+        return y;
+      }
+      const onLine = this.isOnLine(y, scanline, spriteSize);
+      if (found === this.MAX_SPRITE_COUNT) {
+        if (onLine) {
+          return y;
+        }
+        address = (address & ~0x03) + this.SPRITE_BYTES + ((address + 1) & 0x03);    // See stepOverflowSearch()
+      } else if (onLine) {
+        for (let i = 1; i < this.SPRITE_BYTES; i++) {
+          if (step-- === 0) {
+            return this.OAM[(address + i) & 0xFF];
+          }
+        }
+        found++;
+        address = this.nextAddress(address, scanline, spriteSize, true);
+      } else {
+        address = this.nextAddress(address, scanline, spriteSize, false);
+      }
+    }
+    return this.OAM[0];     // The search is over
   }
 
   /**
@@ -73,14 +131,16 @@ export class OAM {
       return false;
     }
 
-    const row = scanline - this.OAM[this.searchSprite * this.SPRITE_BYTES + this.searchByte];
-    const onLine = row >= 0 && row < spriteSize;
+    const y = this.OAM[this.searchSprite * this.SPRITE_BYTES + this.searchByte];
+    const onLine = this.isOnLine(y, scanline, spriteSize);
     this.searchSprite++;
 
     if (this.searchFound < this.MAX_SPRITE_COUNT) {
       if (onLine) {
         this.searchFound++;
         this.searchBusy = 3;
+      } else {
+        this.searchByte = 0;
       }
     } else if (onLine) {
       this.searchSprite = 64;     // The flag stays set, nothing more to look for
@@ -96,7 +156,8 @@ export class OAM {
   }
 
   writeData(index, data) {
-    this.OAM[index] = data;
+    // Bits 2-4 of a sprite's attribute byte do not exist
+    this.OAM[index] = (index & 0x03) === this.ATTRIBUTES_BYTE ? data & 0xE3 : data;
   }
 
   decrementCoordinateX(index) {
@@ -197,14 +258,9 @@ export class OAM {
   }
 
   /**
-   *
-   * PPU sprite evaluation is an operation done by the PPU once each scanline. It prepares the set of sprites and
-   * fetches their data to be rendered on the next scanline.
-   *
-   * Evaluate which sprites are visible in the next scanline. Iterates through the OAM until 8 sprites are found that
-   * have Y-positions and heights that are within vertical range of the next scanline. When 8 sprites are found, or the OAM
-   * is exhausted, the method terminates. Notice the count to 9 sprites. The sprite overflow flag is set in the event
-   * of there being more than 8 sprites.
+   * PPU sprite evaluation is an operation done by the PPU once each scanline. It prepares the set of sprites for the next
+   * line: it goes through OAM from where startEvaluation() was given, until the end of OAM, or until 8 sprites have been
+   * found that have Y-positions and heights within range of the line. The overflow flag is left to stepOverflowSearch().
    *
    * @param scanline      the current scanline
    * @param spriteSize    8 or 16 pixels
@@ -212,22 +268,20 @@ export class OAM {
    */
   spriteEvaluation(scanline, spriteSize) {
     let spriteZeroHitPossible = false;
-    let OAMEntry = 0;
-    while (OAMEntry < this.OAM_BYTES && this.spriteCount < 9) {
-      const diff = scanline - this.OAM[OAMEntry];
-      if (diff >= 0 && (diff < spriteSize) && this.spriteCount < this.MAX_SPRITE_COUNT) {
-        if (this.spriteCount < this.MAX_SPRITE_COUNT) {
-          if (OAMEntry === 0) {     // Is sprite zero?
-            spriteZeroHitPossible = true;
-          }
-          this.secondaryOAM[this.spriteCount * this.SPRITE_BYTES] = this.OAM[OAMEntry];           // Copy OAE Y
-          this.secondaryOAM[this.spriteCount * this.SPRITE_BYTES + this.TILE_ID_BYTE] = this.OAM[OAMEntry + this.TILE_ID_BYTE];   // Copy OAE Tile ID
-          this.secondaryOAM[this.spriteCount * this.SPRITE_BYTES + this.ATTRIBUTES_BYTE] = this.OAM[OAMEntry + this.ATTRIBUTES_BYTE];   // Copy OAE Attributes
-          this.secondaryOAM[this.spriteCount * this.SPRITE_BYTES + this.X_BYTE] = this.OAM[OAMEntry + this.X_BYTE];   // Copy OAE X
+    let address = this.evaluationStart;
+    while (address < this.OAM_BYTES && this.spriteCount < this.MAX_SPRITE_COUNT) {
+      const onLine = this.isOnLine(this.OAM[address], scanline, spriteSize);
+      if (onLine) {
+        if (address === this.evaluationStart) {     // Is sprite zero?
+          spriteZeroHitPossible = true;
+        }
+        const entry = this.spriteCount * this.SPRITE_BYTES;
+        for (let i = 0; i < this.SPRITE_BYTES; i++) {     // Y, tile ID, attributes and X
+          this.secondaryOAM[entry + i] = this.OAM[(address + i) & 0xFF];
         }
         this.spriteCount++;
       }
-      OAMEntry += this.SPRITE_BYTES;
+      address = this.nextAddress(address, scanline, spriteSize, onLine);
     }
 
     return spriteZeroHitPossible;
@@ -255,6 +309,7 @@ export class OAM {
 
   reset() {
     this.spriteCount = 0;
+    this.evaluationStart = 0;
     this.address[0] = 0x00;
     this.OAM = new Uint8Array(0x100);
     this.secondaryOAM = new Uint8Array(0x20);
