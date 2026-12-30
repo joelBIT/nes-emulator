@@ -195,7 +195,8 @@ closeButton.addEventListener("click", () => {
 
 /**
  * Do not store configuration if player has left empty input fields when trying to save the controller configuration.
- * Store the controller configuration in local storage if all fields are nonempty.
+ * Store the controller configuration in local storage if all fields are nonempty, and send it to the emulator so that
+ * it also applies to a game that is already running.
  */
 saveButton.addEventListener("click", (event) => {
   let missingValue = false;
@@ -221,6 +222,8 @@ saveButton.addEventListener("click", (event) => {
     }
   }
 
+  worker.postMessage({ event: 'configuration', data: setControllerConfiguration() });
+  worker.postMessage({ event: 'releaseAll' });    // A button held down now may no longer get its release
   dialog.close();
   dialog.classList.add('hidden');
 });
