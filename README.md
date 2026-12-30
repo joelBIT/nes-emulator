@@ -26,7 +26,10 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
     - 3-nmi_and_irq.nes :heavy_check_mark:
     - 4-irq_and_dma.nes :heavy_check_mark:
     - 5-branch_delays_irq.nes :heavy_check_mark:
-  -  cpu_dummy_reads test passes
+  - cpu_dummy_reads test passes
+  - cpu_exec_space test passes
+    - test_cpu_exec_space_apu.nes :heavy_check_mark:
+    - test_cpu_exec_space_ppuio.nes :heavy_check_mark:
 
 <br><br>
 
