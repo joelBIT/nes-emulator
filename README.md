@@ -144,6 +144,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 185: CNROM with copy protection
       - Mapper 206: DxROM (Namco 108)
       - Mapper 210: Namco 175 and 340
+      - Mapper 228: Active Enterprises
 
 <br><br>
         

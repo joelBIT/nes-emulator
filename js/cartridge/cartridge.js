@@ -26,6 +26,7 @@ import { MapperOneHundredEighty } from "./mappers/mapper180.js";
 import { MapperOneHundredEightyFive } from "./mappers/mapper185.js";
 import { MapperTwoHundredSix } from "./mappers/mapper206.js";
 import { MapperTwoHundredTen } from "./mappers/mapper210.js";
+import { MapperTwoHundredTwentyEight } from "./mappers/mapper228.js";
 import { MapperSixtyEight } from "./mappers/mapper68.js";
 
 /**
@@ -302,6 +303,9 @@ export class Cartridge {
       case 210:
         this.mapper = new MapperTwoHundredTen(this.programBanks, this.characterBanks, this.isNamco175(),
             this.header.getProgramRamBytes());
+        break;
+      case 228:
+        this.mapper = new MapperTwoHundredTwentyEight(this.programBanks, this.characterBanks);
         break;
       default:
         throw `Mapper ${this.header.getMapperID()} is not supported`;
