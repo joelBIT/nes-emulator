@@ -9,6 +9,7 @@ import { MapperThirteen } from "./mappers/mapper13.js";
 import { MapperThirtyThree } from "./mappers/mapper33.js";
 import { MapperFortyEight } from "./mappers/mapper48.js";
 import { MapperFiveHundredFiftyTwo } from "./mappers/mapper552.js";
+import { MapperFortySeven } from "./mappers/mapper47.js";
 import { MapperSixtySix } from "./mappers/mapper66.js";
 import { MapperFour } from "./mappers/mapper4.js";
 import { MapperFive } from "./mappers/mapper5.js";
@@ -286,6 +287,9 @@ export class Cartridge {
         this.programRAM = new ProgramRAM(0x4000);       // 8 KB of PRG RAM, and room for the chip's own RAM
         this.mapper = new MapperNineteen(this.programBanks, this.characterBanks, this.characterROM, this.programRAM,
             this.header.getSubmapperID());
+        break;
+      case 47:
+        this.mapper = new MapperFortySeven(this.programBanks, this.characterBanks);
         break;
       case 48:
         this.mapper = new MapperFortyEight(this.programBanks, this.characterBanks);
