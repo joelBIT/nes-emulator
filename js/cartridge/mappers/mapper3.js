@@ -41,10 +41,10 @@ export class MapperThree extends Mapper {
    * ++++-++++- Select 8 KB CHR ROM bank for PPU $0000-$1FFF
    *
    * CNROM only implements the lowest 2 bits, capping it at 32 KiB CHR. Other boards may implement 4 or more
-   * bits for larger CHR.
+   * bits for larger CHR. Bits beyond the size of the ROM are ignored.
    */
   mapWriteByCPU(address, data) {
-    this.characterBank = data & 0x03;
+    this.characterBank = data % (this.characterBanks || 1);    // A board with CHR RAM has no banks
   }
 
   mapReadByPPU(address) {

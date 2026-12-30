@@ -42,14 +42,14 @@ export class MapperTwo extends Mapper {
    * Bank select ($8000-$FFFF)
    * 7  bit  0
    * ---- ----
-   * xxxx pPPP
-   *      ||||
-   *      ++++- Select 16 KB PRG ROM bank for CPU $8000-$BFFF
+   * PPPP PPPP
+   * |||| ||||
+   * ++++-++++- Select 16 KB PRG ROM bank for CPU $8000-$BFFF
    *
-   * (UNROM uses bits 2-0; UOROM uses bits 3-0)
+   * UNROM uses bits 2-0 and UOROM bits 3-0, larger boards use more. Bits beyond the size of the ROM are ignored.
    */
   mapWriteByCPU(address, data) {
-    this.programBank[0] = data & 0x0F;
+    this.programBank[0] = data % this.programBanks;
   }
 
   mapReadByPPU(address) {
