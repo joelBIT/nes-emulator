@@ -4,6 +4,7 @@ const urlParams = new URLSearchParams(window.location.search);
 const gameId = urlParams.get('id');
 const worker = new Worker('js/emulator.js',{ type: "module" });
 let nesWorkletNode;
+let apuBacklog = {writes: [], end: 0};    // Writes made before the audio had loaded, null once there is no need to keep any
 let audioContext;
 let userInteraction = false;
 let gameStarted = false;      // Once true, the keys of the controllers belong to the game
@@ -34,7 +35,14 @@ audioContext.audioWorklet.addModule('js/apu-worklet.js', { credentials: "omit" }
   nesWorkletNode.connect(audioContext.destination);
   const source = audioContext.createBufferSource();
   source.buffer = audioContext.createBuffer(2, audioContext.sampleRate, audioContext.sampleRate);
-}).catch(error => console.log(error));
+  if (apuBacklog.writes.length > 0) {
+    nesWorkletNode.port.postMessage(apuBacklog);    // Their moment has passed, so the APU applies them at once, in order
+  }
+  apuBacklog = null;
+}).catch(error => {
+  apuBacklog = null;      // There will be no sound, so nothing is kept
+  console.log(error);
+});
 
 /**
  * Messages from the emulator are either errors to show the player or writes to pass on to the APU. The handler is set
@@ -46,7 +54,14 @@ worker.onmessage = function(message) {
     document.getElementById("nesfile").value = '';   // The file was not loaded, so its name is not shown
     return;
   }
-  nesWorkletNode?.port?.postMessage(message.data);   // Send address and data to APU
+  if (apuBacklog === null) {
+    nesWorkletNode?.port?.postMessage(message.data);   // Send address and data to APU
+  } else if (message.data.writes) {
+    apuBacklog.writes.push(...message.data.writes);
+    apuBacklog.end = message.data.end;
+  } else {
+    apuBacklog = {writes: [], end: 0};    // A reset, the writes before it no longer matter
+  }
 };
 
 /**
