@@ -85,6 +85,9 @@ const keyUpEventLogger = function(event) {
 };
 
 const keyDownEventLogger = function(event) {
+  if (dialog.open) {      // Keys pressed in the controller dialog are not meant for the game
+    return;
+  }
   worker.postMessage({event: 'keydown', value: event.code});
 
   if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
@@ -203,6 +206,7 @@ showButton.addEventListener("click", () => {
     }
   }
 
+  worker.postMessage({ event: 'releaseAll' });    // A button held down now is not held in the dialog
   dialog.showModal();
   dialog.classList.remove('hidden');
 });
@@ -214,6 +218,12 @@ closeButton.addEventListener("click", () => {
   dialog.close();
   for (const key of keys) {
     key.value = key.defaultValue;
+  }
+});
+
+// Sent however the dialog was closed, also with the Escape key
+dialog.addEventListener('close', () => {
+  for (const key of keys) {
     key.classList.remove('missing');
   }
   dialog.classList.add('hidden');
@@ -251,7 +261,6 @@ saveButton.addEventListener("click", (event) => {
   sendControllerConfiguration();
   worker.postMessage({ event: 'releaseAll' });    // A button held down now may no longer get its release
   dialog.close();
-  dialog.classList.add('hidden');
 });
 
 const keys = document.getElementsByClassName('key');
@@ -260,6 +269,7 @@ for (const key of keys) {
   key.addEventListener('focusout', restoreBindingIfEmpty);
   key.addEventListener('keydown', setKeyCode);
   key.addEventListener('keyup', restoreBindingIfKeyCodeMissing);
+  key.addEventListener('keyup', bindShift);
 }
 
 /**
@@ -291,19 +301,43 @@ function restoreBindingIfKeyCodeMissing(event) {
 }
 
 /**
- *  Show key code in input text field.
+ *  Binds the pressed key to the field. Tab and Escape are left to move between the fields and to close the dialog. Shift
+ *  is not bound until it is released, as it may turn out to be the start of Shift+Tab.
  */
 function setKeyCode(event) {
-  removeKeyWhereAlreadyUsed(event);
-  event.target.value = event.code;
+  pendingShift = null;
+  if (event.code === 'Tab' || event.code === 'Escape') {
+    return;
+  }
   event.preventDefault();
+  if (event.code.startsWith('Shift')) {
+    pendingShift = event.code;
+  } else {
+    bindKey(event.target, event.code);
+  }
+}
+
+let pendingShift = null;      // A Shift key pressed in a field, not yet bound
+
+function bindShift(event) {
+  if (event.code === pendingShift) {
+    bindKey(event.target, event.code);
+    pendingShift = null;
+  }
+}
+
+/**
+ *  Show key code in input text field.
+ */
+function bindKey(field, keyCode) {
+  removeKeyWhereAlreadyUsed(keyCode);
+  field.value = keyCode;
 }
 
 /**
  *  Removes the chosen key from other buttons if already in use.
  */
-function removeKeyWhereAlreadyUsed(event) {
-  const keyCode = event.code;
+function removeKeyWhereAlreadyUsed(keyCode) {
   for (const key of keys) {
     if (Object.is(key.value, keyCode)) {
       key.value = '';
