@@ -27,6 +27,39 @@ const SILENT = 48;                  // dB
 const Stage = Object.freeze({ATTACK: 0, DECAY: 1, SUSTAIN: 2, RELEASE: 3});
 
 /**
+ * Reads the settings of one operator out of the eight bytes of a patch.
+ *
+ * @param patch       the bytes
+ * @param operator    0 for the modulator, 1 for the carrier
+ * @param settings    the object to fill in
+ */
+function decodeSettings(patch, operator, settings = {}) {
+  const flags = patch[operator];
+  settings.tremolo = (flags & 0x80) !== 0;
+  settings.vibrato = (flags & 0x40) !== 0;
+  settings.sustained = (flags & 0x20) !== 0;
+  settings.keyRate = (flags & 0x10) !== 0;
+  settings.multiplier = MULTIPLIERS[flags & 0x0F];
+  settings.keyLevel = patch[2 + operator] >> 6;
+  settings.rectified = (patch[3] & (operator ? 0x10 : 0x08)) !== 0;
+  settings.attack = patch[4 + operator] >> 4;
+  settings.decay = patch[4 + operator] & 0x0F;
+  settings.sustainLevel = (patch[6 + operator] >> 4) * 3;
+  settings.release = patch[6 + operator] & 0x0F;
+  return settings;
+}
+
+// Decoded once, as the samples are made on the audio thread, where creating objects for each would add to its work
+const PATCH_SETTINGS = PATCHES.map(patch => [decodeSettings(patch, 0), decodeSettings(patch, 1)]);
+
+/**
+ * The speed of an envelope stage, 0 - 63, from a patch's setting of 0 - 15. Zero stands still.
+ */
+function envelopeRate(value, keyScale) {
+  return value === 0 ? 0 : Math.min(63, value * 4 + keyScale);
+}
+
+/**
  * One of the two oscillators of a channel: a waveform generator with an envelope of its own.
  */
 class Operator {
@@ -49,9 +82,8 @@ class Operator {
    * @param sustain     the channel's sustain bit, which lengthens the release
    */
   updateEnvelope(patch, keyScale, sustain) {
-    const rate = value => value === 0 ? 0 : Math.min(63, value * 4 + keyScale);
     if (this.stage === Stage.ATTACK) {
-      const attack = rate(patch.attack);
+      const attack = envelopeRate(patch.attack, keyScale);
       if (attack >= 60) {
         this.attenuation = 0;
       } else if (attack > 0) {
@@ -72,7 +104,7 @@ class Operator {
     } else {
       value = sustain ? 5 : patch.release;
     }
-    const speed = rate(value);
+    const speed = envelopeRate(value, keyScale);
     if (speed > 0) {
       this.attenuation = Math.min(SILENT, this.attenuation + SILENT / Operator.samples(20926, speed));
     }
@@ -117,6 +149,7 @@ export class Vrc7Audio {
   CYCLES_PER_SAMPLE = 36;       // CPU cycles
 
   custom = new Uint8Array(8);
+  customSettings = [decodeSettings(this.custom, 0), decodeSettings(this.custom, 1)];    // Follow the bytes above
   channels = Array.from({length: 6}, () => new Channel());
   silenced = false;
   active = false;
@@ -142,6 +175,7 @@ export class Vrc7Audio {
   writeRegister(register, data) {
     if (register < 8) {
       this.custom[register] = data;
+      this.updateCustomSettings();
       return;
     }
     const channel = this.channels[register & 0x0F];
@@ -165,24 +199,8 @@ export class Vrc7Audio {
     }
   }
 
-  /**
-   * The settings of one operator, 0 for the modulator and 1 for the carrier.
-   */
-  settings(patch, operator) {
-    const flags = patch[operator];
-    return {
-      tremolo: (flags & 0x80) !== 0,
-      vibrato: (flags & 0x40) !== 0,
-      sustained: (flags & 0x20) !== 0,
-      keyRate: (flags & 0x10) !== 0,
-      multiplier: MULTIPLIERS[flags & 0x0F],
-      keyLevel: patch[2 + operator] >> 6,
-      rectified: (patch[3] & (operator ? 0x10 : 0x08)) !== 0,
-      attack: patch[4 + operator] >> 4,
-      decay: patch[4 + operator] & 0x0F,
-      sustainLevel: (patch[6 + operator] >> 4) * 3,
-      release: patch[6 + operator] & 0x0F
-    };
+  updateCustomSettings() {
+    this.customSettings.forEach((settings, operator) => decodeSettings(this.custom, operator, settings));
   }
 
   /**
@@ -232,13 +250,15 @@ export class Vrc7Audio {
       if (channel.carrier.attenuation >= SILENT && channel.carrier.stage === Stage.RELEASE) {
         continue;
       }
-      const patch = channel.instrument === 0 ? this.custom : PATCHES[channel.instrument - 1];
+      const custom = channel.instrument === 0;
+      const patch = custom ? this.custom : PATCHES[channel.instrument - 1];
+      const settings = custom ? this.customSettings : PATCH_SETTINGS[channel.instrument - 1];
       const feedback = FEEDBACK[patch[3] & 0x07] * (channel.previous[0] + channel.previous[1]) / 2;
-      const modulator = this.sample(channel.modulator, this.settings(patch, 0), channel, feedback,
+      const modulator = this.sample(channel.modulator, settings[0], channel, feedback,
           (patch[2] & 0x3F) * 0.75);
       channel.previous[1] = channel.previous[0];
       channel.previous[0] = modulator;
-      sum += this.sample(channel.carrier, this.settings(patch, 1), channel, 2 * modulator, channel.volume * 3);
+      sum += this.sample(channel.carrier, settings[1], channel, 2 * modulator, channel.volume * 3);
     }
     this.output = sum;
   }
@@ -264,6 +284,7 @@ export class Vrc7Audio {
 
   clearRegisters() {
     this.custom.fill(0);
+    this.updateCustomSettings();
     this.channels = Array.from({length: 6}, () => new Channel());
     this.output = 0;
   }
