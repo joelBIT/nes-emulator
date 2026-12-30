@@ -25,7 +25,6 @@ export class TriangleChannel {
 
   linearCounter = new LengthCounter();    // gives the triangle shaped waveform.
   lengthCounter = new LengthCounter();
-  output = 0.0;
   index = 0;
   sequencer = new Sequencer();
   linearCounterReloadValue = new Uint8Array(1);
@@ -95,16 +94,21 @@ export class TriangleChannel {
    * Stepping one cycle at a time gives a period of exactly reload + 1 cycles, for odd and even values alike.
    */
   clock() {
-    if (this.enabled) {
-      this.clockTimer();
-      this.clockTimer();
-    }
+    this.clockTimer();
+    this.clockTimer();
   }
 
+  /**
+   * The timer always runs, but the waveform only moves on while both counters are above zero. A silenced channel stays
+   * at the step it had reached, and carries on from there.
+   */
   clockTimer() {
     this.sequencer.decrementTimer();
-    if (this.sequencer.getTimer() === 0xFFFF) {
-      this.sequencer.reloadTimer();
+    if (this.sequencer.getTimer() !== 0xFFFF) {
+      return;
+    }
+    this.sequencer.reloadTimer();
+    if (this.lengthCounter.getCounter() > 0 && this.linearCounter.getCounter() > 0) {
       this.sequencer.setOutput(this.sequenceTable[this.index++]);      // 0 - 15, as the mixer expects
       if (this.sequencer.getReloadValue() < 2) {
         // ultrasonic
@@ -115,19 +119,15 @@ export class TriangleChannel {
   }
 
   /**
-   * Maintain current output value to avoid popping audio.
+   * The level holds while the channel is silenced, as dropping to zero would pop.
    */
   getOutput() {
-    if (this.lengthCounter.getCounter() > 0 && this.linearCounter.getCounter() > 0) {
-      this.output = this.sequencer.getOutput();
-    }
-    return this.output;
+    return this.sequencer.getOutput();
   }
 
   reset() {
     this.linearCounter.reset();
     this.lengthCounter.reset();
-    this.output = 0.0;
     this.linearCounterReloadValue[0] = 0x00;
     this.index = 0;
     this.sequencer.reset();
