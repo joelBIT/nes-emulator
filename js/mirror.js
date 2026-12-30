@@ -16,5 +16,6 @@ export const Mirror = Object.freeze({
   VERTICAL: "vertical",
   HARDWARE: "hardware",
   SINGLE_SCREEN_LOW: "single screen low",
-  SINGLE_SCREEN_HIGH: "single screen high"
+  SINGLE_SCREEN_HIGH: "single screen high",
+  FOUR_SCREEN: "four screen"
 });

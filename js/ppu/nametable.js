@@ -20,8 +20,20 @@ import { MemoryArea } from "./memory.js";
 export class NameTableContainer {
   nameTable1 = new MemoryArea(1024);
   nameTable2 = new MemoryArea(1024);
+  nameTable3 = new MemoryArea(1024);     // Only used by four-screen cartridges, which carry this memory themselves
+  nameTable4 = new MemoryArea(1024);
+
+  /**
+   * The table that holds an address when all four are separate.
+   */
+  fourScreenTable(address) {
+    return [this.nameTable1, this.nameTable2, this.nameTable3, this.nameTable4][address >> 10];
+  }
 
   read(address, mirrorMode) {
+    if (Object.is(Mirror.FOUR_SCREEN, mirrorMode)) {
+      return this.fourScreenTable(address).read(address & 0x03FF);
+    }
     if (Object.is(Mirror.VERTICAL, mirrorMode)) {
       if (address >= 0x0000 && address <= 0x03FF) {
         return this.nameTable1.read(address & 0x03FF);
@@ -66,6 +78,10 @@ export class NameTableContainer {
   }
 
   write(address, data, mirrorMode) {
+    if (Object.is(Mirror.FOUR_SCREEN, mirrorMode)) {
+      this.fourScreenTable(address).write(address & 0x03FF, data);
+      return;
+    }
     if (Object.is(Mirror.VERTICAL, mirrorMode)) {
       if (address >= 0x0000 && address <= 0x03FF) {
         this.nameTable1.write(address & 0x03FF, data);
@@ -112,5 +128,7 @@ export class NameTableContainer {
   reset() {
     this.nameTable1 = new MemoryArea(1024);
     this.nameTable2 = new MemoryArea(1024);
+    this.nameTable3 = new MemoryArea(1024);
+    this.nameTable4 = new MemoryArea(1024);
   }
 }

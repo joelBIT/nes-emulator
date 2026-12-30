@@ -57,6 +57,9 @@ export class FormatHeader {
   }
 
   getMirrorMode() {
+    if (this.hasAlternativeNametableLayout()) {
+      return Mirror.FOUR_SCREEN;
+    }
     return (this.header.getUint8(6) & 0x01) ? Mirror.VERTICAL : Mirror.HORIZONTAL;
   }
 
@@ -73,7 +76,7 @@ export class FormatHeader {
   }
 
   hasAlternativeNametableLayout() {
-    return this.header.getUint8(7) & 0x08;
+    return this.header.getUint8(6) & 0x08;
   }
 
   /**

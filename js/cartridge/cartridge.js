@@ -126,6 +126,9 @@ export class Cartridge {
   }
 
   getMirror() {
+    if (Object.is(Mirror.FOUR_SCREEN, this.mirror)) {
+      return this.mirror;       // Wired on the board, the mapper's mirroring setting has no effect
+    }
     if (Object.is(Mirror.HARDWARE, this.mapper.mirror())) {
       return this.mirror;
     }
