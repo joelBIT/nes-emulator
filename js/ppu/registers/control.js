@@ -45,18 +45,18 @@
  *
  */
 export class ControlRegister {
-  control = new Uint8Array(1);
+  control = 0;
 
   getNameTableX() {
-    return (this.control[0] & 0x01);
+    return (this.control & 0x01);
   }
 
   getNameTableY() {
-    return (this.control[0] & 0x02) >> 1;
+    return (this.control & 0x02) >> 1;
   }
 
   getIncrementMode() {
-    return (this.control[0] & 0x04) >> 2;
+    return (this.control & 0x04) >> 2;
   }
 
   /**
@@ -70,7 +70,7 @@ export class ControlRegister {
   }
 
   getSpritePatternTableNumber() {
-    return (this.control[0] & 0x08) >> 3;
+    return (this.control & 0x08) >> 3;
   }
 
   getSpritePatternTableAddress() {
@@ -78,7 +78,7 @@ export class ControlRegister {
   }
 
   getBackgroundPatternTableNumber() {
-    return (this.control[0] & 0x10) >> 4;
+    return (this.control & 0x10) >> 4;
   }
 
   getBackgroundPatternTableAddress() {
@@ -86,7 +86,7 @@ export class ControlRegister {
   }
 
   getSpriteSize() {
-    return (this.control[0] & 0x20) >> 5;
+    return (this.control & 0x20) >> 5;
   }
 
   /**
@@ -104,14 +104,14 @@ export class ControlRegister {
   }
 
   isNmiEnabled() {
-    return (this.control[0] & 0x80) >> 7;
+    return (this.control & 0x80) >> 7;
   }
 
   setRegister(data) {
-    this.control[0] = data;
+    this.control = (data) & 0xFF;
   }
 
   reset() {
-    this.control[0] = 0x00;
+    this.control = (0x00) & 0xFF;
   }
 }

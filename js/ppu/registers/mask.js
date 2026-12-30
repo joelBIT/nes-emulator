@@ -16,37 +16,26 @@
  *
  */
 export class MaskRegister {
-  mask = new Uint8Array(1);
-
-  getGrayScale() {
-    return (this.mask[0] & 0x01);
-  }
-
-  getRenderBackgroundLeft() {
-    return (this.mask[0] & 0x02) >> 1;
-  }
-
-  getRenderSpritesLeft() {
-    return (this.mask[0] & 0x04) >> 2;
-  }
-
-  getRenderBackground() {
-    return (this.mask[0] & 0x08) >> 3;
-  }
-
-  getRenderSprites() {
-    return (this.mask[0] & 0x10) >> 4;
-  }
-
-  getEmphasis() {
-    return this.mask[0] >> 5;
-  }
+  // Worked out when the register is written, as the PPU asks on every dot
+  showBackground = false;
+  showSprites = false;
+  rendering = false;              // True if either layer is shown
+  backgroundStart = Infinity;     // The first dot of a line on which the background is visible
+  spriteStart = Infinity;         // The same for the sprites
+  colorMask = 0x3F;               // Greyscale keeps only the brightness of a color
+  emphasis = 0;                   // Bits 5-7
 
   setRegister(data) {
-    this.mask[0] = data;
+    this.showBackground = (data & 0x08) !== 0;
+    this.showSprites = (data & 0x10) !== 0;
+    this.rendering = this.showBackground || this.showSprites;
+    this.backgroundStart = this.showBackground ? ((data & 0x02) !== 0 ? 1 : 9) : Infinity;
+    this.spriteStart = this.showSprites ? ((data & 0x04) !== 0 ? 1 : 9) : Infinity;
+    this.colorMask = (data & 0x01) !== 0 ? 0x30 : 0x3F;
+    this.emphasis = (data >> 5) & 0x07;
   }
 
   reset() {
-    this.mask[0] = 0x00;
+    this.setRegister(0x00);
   }
 }

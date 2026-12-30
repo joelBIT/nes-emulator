@@ -17,7 +17,16 @@ const ATTENUATION = 0.816;
 /**
  * The palette as it looks with each combination of the emphasis bits, bits 5-7 of $2001 (red, green and blue on NTSC).
  * Emphasizing a color does not brighten it, it dims the other two, so all three bits together dim the whole picture.
- * Indexed by the three bits, then by the color.
+ * Each entry holds the RGBA bytes of a canvas pixel, indexed by the three emphasis bits followed by the six of the color.
  */
-export const Color = Array.from({length: 8}, (_, emphasis) => PALETTE.map(color => color.map((value, channel) =>
-  (emphasis & ~(1 << channel)) ? Math.round(value * ATTENUATION) : value)));
+export const Color = new Uint32Array(8 * PALETTE.length);
+const bytes = new Uint8Array(Color.buffer);     // Written byte by byte, so the order is right on any computer
+for (let emphasis = 0; emphasis < 8; emphasis++) {
+  PALETTE.forEach((color, index) => {
+    const offset = (emphasis * PALETTE.length + index) * 4;
+    color.forEach((value, channel) => {
+      bytes[offset + channel] = (emphasis & ~(1 << channel)) ? Math.round(value * ATTENUATION) : value;
+    });
+    bytes[offset + 3] = 255;
+  });
+}

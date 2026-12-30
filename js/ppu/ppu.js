@@ -6,8 +6,7 @@ import { StatusRegister } from './registers/status.js';
 import { NameTableContainer } from "./nametable.js";
 import { Color } from './color.js';
 import { Background } from "./background/background.js";
-import { Foreground } from "./foreground/foreground.js";
-import { Pixel, Type } from "./pixel.js";
+import { Foreground, BEHIND_BACKGROUND, SPRITE_ZERO } from "./foreground/foreground.js";
 import { Canvas } from "./canvas.js";
 import { Fetch } from "../cartridge/mappers/mapper.js";
 
@@ -64,11 +63,9 @@ class PPU {
   foreground = new Foreground();
 
   cartridge;
+  mapper;                    // The cartridge's, kept here as it is needed all the time
+  watchesA12 = false;
   canvas = new Canvas();
-
-  // Used for a layer that is hidden. Shared by all dots, so they must not be changed
-  hiddenForeground = new Pixel(0x00, Type.FOREGROUND, 0x00);
-  hiddenBackground = new Pixel(0x00, Type.EMPTY, 0x00);
 
   setContext(context) {
     this.canvas.setContext(context);
@@ -76,6 +73,8 @@ class PPU {
 
   connectCartridge(cartridge) {
     this.cartridge = cartridge;
+    this.mapper = cartridge.getMapper();
+    this.watchesA12 = this.mapper.watchesA12();
   }
 
   isNMI() {
@@ -87,7 +86,7 @@ class PPU {
   }
 
   incrementScrollX() {
-    if (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()) {
+    if (this.maskRegister.rendering) {
       this.scrollVRAM.incrementScrollX();
     }
   }
@@ -96,7 +95,7 @@ class PPU {
    *  Increment downwards to the next scanline when reaching the end of a visible scanline,
    */
   incrementScrollY() {
-    if (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()) {
+    if (this.maskRegister.rendering) {
       this.scrollVRAM.incrementScrollY();
     }
   }
@@ -105,27 +104,14 @@ class PPU {
    * Reset the X position to the beginning of the new scanline.
    */
   transferAddressX() {
-    if (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()) {
+    if (this.maskRegister.rendering) {
       this.scrollVRAM.transferAddressX(this.scrollTRAM);
     }
   }
 
   transferAddressY() {
-    if (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()) {
+    if (this.maskRegister.rendering) {
       this.scrollVRAM.transferAddressY(this.scrollTRAM);
-    }
-  }
-
-  /**
-   * Every cycle the shifters storing pattern and attribute information shift their contents by 1 bit.
-   */
-  updateShifters() {
-    if (this.maskRegister.getRenderBackground()) {
-      this.background.shift();
-    }
-
-    if (this.maskRegister.getRenderSprites() && this.cycle >= 1 && this.cycle < 258) {
-      this.foreground.spriteShift();
     }
   }
 
@@ -134,16 +120,19 @@ class PPU {
    * address is offset with 0x2000 so we get 0x23C0.
    */
   setTileAttribute() {
+    this.mapper.fetchKind = Fetch.BACKGROUND;
     const attributeByte = this.readMemory(0x23C0 | this.scrollVRAM.getAttributeMemoryOffset());
     this.background.setTileAttribute(this.scrollVRAM.getPaletteBits(attributeByte));
   }
 
   setTileLSB() {
+    this.mapper.fetchKind = Fetch.BACKGROUND;
     this.background.setTileLSB(this.readMemory((this.controlRegister.getBackgroundPatternTableAddress())
       + this.background.getTileCell() + this.scrollVRAM.getFineY()));
   }
 
   setTileMSB() {
+    this.mapper.fetchKind = Fetch.BACKGROUND;
     this.background.setTileMSB(this.readMemory((this.controlRegister.getBackgroundPatternTableAddress())
       + this.background.getTileCell() + this.scrollVRAM.getFineY() + 8));
   }
@@ -167,156 +156,193 @@ class PPU {
    * The CPU might have to wait an entire frame before the screen is updated.
    */
   clock() {
+    const scanline = this.scanline;
+
     // Like vblank below, the sprite overflow flag changes one dot ahead of the console, to line up with the CPU
-    if (this.scanline === this.LAST_VBLANK_LINE && this.cycle === this.END_OF_SCANLINE) {
+    if (scanline === this.LAST_VBLANK_LINE && this.cycle === this.END_OF_SCANLINE) {
       this.statusRegister.clearSpriteOverflow();
     }
 
-    if (this.scanline >= this.PRE_VISIBLE_FRAME_LINE && this.scanline < this.POST_RENDER_IDLE_LINE) {
-
-      /*
-              ************************
-              | Background Rendering |
-              ************************
-       */
-        
-      this.cartridge.getMapper().fetchKind = Fetch.BACKGROUND;
-      // With both layers hidden the PPU reads no memory. Mappers that watch its reads, such as MMC2, must not see any.
-      const fetching = Boolean(this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites());
-
-      if (this.scanline <= 0 && this.cycle === 0) {
-        this.statusRegister.reset();
-        this.foreground.clearShifters();
-      }
-
-      if (this.scanline === this.PRE_VISIBLE_FRAME_LINE && this.cycle === 337) {
-        this.skipDot = this.oddFrame && fetching;
-      }
-
-      if (this.scanline === this.VISIBLE_FRAME_START && this.cycle === 0 && this.skipDot) {
-        this.cycle++;     // "Odd Frame" cycle skip
-        this.skipDot = false;
-      }
-
-      if ((this.cycle >= 2 && this.cycle < 258) || (this.cycle >= 321 && this.cycle < 338)) {
-        this.updateShifters();
-
-        switch ((this.cycle - 1) % 8) {    // These cycles are for pre-loading the PPU with the information it needs to render the next 8 pixels
-          case 0:
-            this.background.loadShifter();
-            if (fetching) {
-              this.background.setTileID(this.readMemory(0x2000 | (this.scrollVRAM.getRegister() & 0x0FFF)));
-            }
-            break;
-          case 2:
-            if (fetching) {
-              this.setTileAttribute();
-            }
-            break;
-          case 4:
-            if (fetching) {
-              this.setTileLSB();
-            }
-            break;
-          case 6:
-            if (fetching) {
-              this.setTileMSB();
-            }
-            break;
-          case 7:
-            this.incrementScrollX();
-            break;
-        }
-      }
-
-      if (this.cycle === this.END_OF_VISIBLE_SCANLINE) {
-        this.incrementScrollY();
-      }
-
-      if (this.cycle === this.RESET_X_POSITION) {
-        this.background.loadShifter();
-        this.transferAddressX();
-      }
-
-      if (fetching && (this.cycle === 338 || this.cycle === this.END_OF_SCANLINE)) {
-        this.background.setTileID(this.readMemory(0x2000 | (this.scrollVRAM.getRegister() & 0x0FFF)));
-      }
-
-      if (this.scanline === this.PRE_VISIBLE_FRAME_LINE && this.cycle >= 280 && this.cycle < 305) {    // End of vertical blank period so reset the Y address ready for rendering
-        this.transferAddressY();
-      }
-
-      /*
-            ************************
-            | Foreground Rendering |
-            ************************
-     */
-      if (this.cycle === this.RESET_X_POSITION && this.scanline >= this.VISIBLE_FRAME_START) {
-        this.foreground.initializeForegroundRendering();
-
-        this.foreground.clearShifters();
-        this.foreground.setSpriteZeroHitPossible(this.foreground.spriteEvaluation(this.scanline, this.controlRegister.getSpriteSizeInRows()));
-      }
-
-      if (this.scanline >= this.VISIBLE_FRAME_START) {
-        this.searchForSpriteOverflow();
-      }
-
-      // While the sprite patterns are fetched, rendering holds OAMADDR at 0. Games count on this for their next DMA.
-      if (this.cycle >= this.RESET_X_POSITION && this.cycle <= this.END_OF_SPRITE_FETCHES
-          && (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites())) {
-        this.foreground.writeAddressOAM(0);
-      }
-
-      if (this.cycle >= 1 && this.cycle < 258) {
-        this.checkIfSpriteZeroHit();
-      }
-
-      if (fetching && this.cycle === this.END_OF_SCANLINE) {
-        this.loadSpritePatternsForNextScanline();
-      }
-    }   // End of VISIBLE SCAN LINES ((-1) 0 to 239)
+    if (scanline < this.POST_RENDER_IDLE_LINE) {      // The pre-render line (-1) and the visible lines (0 to 239)
+      this.clockRenderLine(scanline);
+    }
 
     // The CPU is clocked after the PPU here, so vblank is raised slightly before dot 1 to line up with real hardware
-    if (this.scanline === this.POST_RENDER_IDLE_LINE && this.cycle === this.END_OF_SCANLINE && this.controlRegister.isNmiEnabled()) {
+    if (scanline === this.POST_RENDER_IDLE_LINE && this.cycle === this.END_OF_SCANLINE && this.controlRegister.isNmiEnabled()) {
       this.nmi = true;                                // The PPU must inform the CPU about the nmi(), and this can be done in the bus
     }
 
-    if (this.scanline === this.VERTICAL_BLANK_LINE_START && this.cycle === 0) {
+    if (scanline === this.VERTICAL_BLANK_LINE_START && this.cycle === 0) {
       if (!this.vblankSuppressed) {
         this.statusRegister.setVerticalBlank();
       }
       this.vblankSuppressed = false;
     }
 
-    // Only dots 1-256 of lines 0-239 are on the screen. Writing outside that would wrap onto other lines.
-    if (this.scanline >= this.VISIBLE_FRAME_START && this.scanline < this.POST_RENDER_IDLE_LINE
-        && this.cycle >= 1 && this.cycle <= 256) {
-      let { pixel, palette } = this.getPrioritizedPixel();
-      this.canvas.setCanvasImageData(this.cycle - 1, this.scanline, this.getColor(palette, pixel));
-    }
-
-    if (this.cycle === 4 && this.scanline >= this.VISIBLE_FRAME_START && this.scanline <= this.POST_RENDER_IDLE_LINE) {
-      this.cartridge.getMapper().detectScanline(this.scanline < this.POST_RENDER_IDLE_LINE
-        && Boolean(this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()));
+    const cycle = this.cycle;
+    if (cycle === 4 && scanline >= this.VISIBLE_FRAME_START && scanline <= this.POST_RENDER_IDLE_LINE) {
+      this.mapper.detectScanline(scanline < this.POST_RENDER_IDLE_LINE && this.maskRegister.rendering);
     }
 
     // A fetch never changes A12 more often than every 4th dot, and the CPU cannot either
-    if ((this.cycle & 0x03) === 0) {
-      const mapper = this.cartridge.getMapper();
-      if (mapper.watchesA12()) {
-        this.trackA12(mapper);
-      }
+    if (this.watchesA12 && (cycle & 0x03) === 0) {
+      this.trackA12(this.mapper);
     }
 
-    this.cycle++;
-
-    if (this.cycle > this.END_OF_SCANLINE) {
+    if (cycle < this.END_OF_SCANLINE) {
+      this.cycle = cycle + 1;
+    } else {
       this.endOfScanline();
       if (this.scanline >= this.PRE_RENDER_LINE) {
         this.endOfFrame();
       }
     }
+  }
+
+  /**
+   * One dot of the lines on which memory is fetched: the visible ones and the pre-render line before them.
+   */
+  clockRenderLine(scanline) {
+    let cycle = this.cycle;
+    const mask = this.maskRegister;
+
+    if (cycle === 0) {
+      if (scanline <= 0) {
+        this.statusRegister.reset();
+        this.foreground.clearShifters();
+      }
+      if (scanline === this.VISIBLE_FRAME_START && this.skipDot) {
+        cycle = this.cycle = 1;     // "Odd Frame" cycle skip
+        this.skipDot = false;
+      }
+    }
+
+    // These cycles are for pre-loading the PPU with the information it needs to render the next 8 pixels
+    if ((cycle >= 2 && cycle < 258) || (cycle >= 321 && cycle < 338)) {
+      if (mask.showBackground) {
+        this.background.shift();
+      }
+      if (mask.showSprites && cycle < 258) {
+        this.foreground.spriteShift();
+      }
+
+      switch ((cycle - 1) & 0x07) {
+        case 0:
+          this.background.loadShifter();
+          if (mask.rendering) {
+            this.fetchTileID();
+          }
+          break;
+        case 2:
+          if (mask.rendering) {
+            this.setTileAttribute();
+          }
+          break;
+        case 4:
+          if (mask.rendering) {
+            this.setTileLSB();
+          }
+          break;
+        case 6:
+          if (mask.rendering) {
+            this.setTileMSB();
+          }
+          break;
+        case 7:
+          this.incrementScrollX();
+          break;
+      }
+    }
+
+    if (cycle >= this.END_OF_VISIBLE_SCANLINE) {
+      this.clockEndOfLine(scanline, cycle);
+    } else if (cycle >= 65 && (cycle & 0x01) === 1 && scanline >= this.VISIBLE_FRAME_START) {
+      this.searchForSpriteOverflow();
+    }
+
+    // Only dots 1-256 of lines 0-239 are on the screen. Writing outside that would wrap onto other lines.
+    if (scanline >= this.VISIBLE_FRAME_START && cycle >= 1 && cycle <= this.END_OF_VISIBLE_SCANLINE) {
+      this.renderPixel(scanline, cycle);
+    }
+  }
+
+  /**
+   * Dot 256 onwards: moving the VRAM address to the next line, and finding and fetching its sprites.
+   */
+  clockEndOfLine(scanline, cycle) {
+    const rendering = this.maskRegister.rendering;
+
+    if (cycle === this.END_OF_VISIBLE_SCANLINE) {
+      this.incrementScrollY();
+    }
+
+    if (cycle === this.RESET_X_POSITION) {
+      this.background.loadShifter();
+      this.transferAddressX();
+    }
+
+    if (rendering && (cycle === 338 || cycle === this.END_OF_SCANLINE)) {
+      this.fetchTileID();
+    }
+
+    if (scanline === this.PRE_VISIBLE_FRAME_LINE) {
+      if (cycle >= 280 && cycle < 305) {    // End of vertical blank period so reset the Y address ready for rendering
+        this.transferAddressY();
+      }
+      if (cycle === 337) {
+        this.skipDot = this.oddFrame && rendering;
+      }
+    }
+
+    if (cycle === this.RESET_X_POSITION && scanline >= this.VISIBLE_FRAME_START) {
+      this.foreground.initializeForegroundRendering();
+
+      this.foreground.clearShifters();
+      this.foreground.setSpriteZeroHitPossible(this.foreground.spriteEvaluation(scanline, this.controlRegister.getSpriteSizeInRows()));
+    }
+
+    // While the sprite patterns are fetched, rendering holds OAMADDR at 0. Games count on this for their next DMA.
+    if (rendering && cycle >= this.RESET_X_POSITION && cycle <= this.END_OF_SPRITE_FETCHES) {
+      this.foreground.writeAddressOAM(0);
+    }
+
+    if (rendering && cycle === this.END_OF_SCANLINE) {
+      this.loadSpritePatternsForNextScanline();
+    }
+  }
+
+  /**
+   * Draws the pixel of one dot. The background pixel or the sprite pixel is chosen, it is possible for sprites to go
+   * behind background tiles that are not transparent. Sprite zero hit is a collision between the two, so both must be
+   * visible. It is never set on the last pixel of a line.
+   */
+  renderPixel(scanline, cycle) {
+    const mask = this.maskRegister;
+    const background = cycle >= mask.backgroundStart ? this.background.getPixel() : 0;
+    const sprite = cycle >= mask.spriteStart ? this.foreground.getPixel() : 0;
+
+    let index = background;      // Index in palette memory. 0 is the backdrop, shown where both are transparent
+    if (sprite !== 0) {
+      if (background !== 0) {
+        if ((sprite & SPRITE_ZERO) !== 0 && this.foreground.spriteZeroHitPossible && cycle !== this.END_OF_VISIBLE_SCANLINE) {
+          this.statusRegister.setSpriteZeroHit();
+        }
+        if ((sprite & BEHIND_BACKGROUND) === 0) {
+          index = sprite & 0x1F;
+        }
+      } else {
+        index = sprite & 0x1F;
+      }
+    }
+
+    // The emphasis bits of the mask register select which version of the palette is used
+    const color = this.palettes.memory[index] & mask.colorMask;
+    this.canvas.pixels[scanline * 256 + cycle - 1] = Color[(mask.emphasis << 6) | color];
+  }
+
+  fetchTileID() {
+    this.mapper.fetchKind = Fetch.BACKGROUND;
+    this.background.setTileID(this.readMemory(0x2000 | (this.scrollVRAM.getRegister() & 0x0FFF)));
   }
 
   /**
@@ -346,7 +372,7 @@ class PPU {
    */
   getA12() {
     const rendering = this.scanline < this.POST_RENDER_IDLE_LINE
-      && (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites());
+      && (this.maskRegister.rendering);
     if (!rendering) {
       return (this.scrollVRAM.getRegister() & 0x1000) !== 0;
     }
@@ -422,52 +448,6 @@ class PPU {
   }
 
   /**
-   *  The (sprite) pixel to be rendered in the foreground. An empty sprite is returned if no sprite pixel is to be rendered.
-   */
-  getForegroundPixel() {
-    if (this.maskRegister.getRenderSprites() && (this.maskRegister.getRenderSpritesLeft() || (this.cycle >= 9))) {
-      return this.foreground.getPixel();
-    }
-    return this.hiddenForeground;
-  }
-
-  /**
-   *  A pixel to be rendered in the background. Returns an empty pixel if background is not supposed to be rendered.
-   */
-  getBackgroundPixel() {
-    if (this.maskRegister.getRenderBackground() && (this.maskRegister.getRenderBackgroundLeft() || (this.cycle >= 9))) {
-      return this.background.getPixel();
-    }
-    return this.hiddenBackground;
-  }
-
-  /**
-   * Decide if the background pixel or the sprite pixel has priority. It is possible for sprites
-   * to go behind background tiles that are not "transparent" (value 0).
-   *
-   */
-  getPrioritizedPixel() {
-    const bgPixel = this.getBackgroundPixel();
-    const fgPixel = this.getForegroundPixel();
-    return bgPixel.comparePriority(fgPixel);
-  }
-
-  /**
-   * Sprite zero is a collision between foreground and background so they must both be enabled. The left edge of the
-   * screen has specific switches to control its appearance. This is used to smooth inconsistencies when scrolling
-   * (since sprites X coordinate must be >= 0).
-   */
-  checkIfSpriteZeroHit() {
-    if (this.getBackgroundPixel().getWord() !== 0x00 && this.getForegroundPixel().getWord() !== 0x00) {
-      if (this.foreground.isSpriteZeroBeingRendered() && this.foreground.isSpriteZeroHitPossible()) {
-        if (this.cycle !== 256) {
-          this.statusRegister.setSpriteZeroHit();
-        }
-      }
-    }
-  }
-
-  /**
    * Sprites are examined during dots 65-256 of the visible lines, as long as background or sprites are shown.
    */
   searchForSpriteOverflow() {
@@ -476,7 +456,7 @@ class PPU {
       oam.startOverflowSearch();
     }
     if (this.cycle >= 65 && this.cycle < 256 && this.cycle % 2 === 1
-        && (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites())) {
+        && (this.maskRegister.rendering)) {
       if (oam.stepOverflowSearch(this.scanline, this.controlRegister.getSpriteSizeInRows())) {
         this.statusRegister.setSpriteOverflow();
       }
@@ -667,7 +647,7 @@ class PPU {
       } else if (address === 0x001C) {
         address = 0x000C;
       }
-      return this.palettes.read(address) & ((this.maskRegister.getGrayScale() > 0) ? 0x30 : 0x3F);
+      return this.palettes.read(address) & this.maskRegister.colorMask;
     }
     return 0x00;
   }
@@ -697,18 +677,6 @@ class PPU {
       }
       this.palettes.write(address, data);
     }
-  }
-
-  /**
-   *  Returns a screen color corresponding to the given palette and pixel index.
-   * "0x3F00"       - Offset into PPU addressable range where palettes are stored
-   * "palette << 2" - Each palette is 4 bytes in size
-   * "pixel"        - Each pixel index is either 0, 1, 2 or 3
-   * "& 0x3F"       - Prevents reading beyond the bounds of the palScreen array
-   * The emphasis bits of the mask register select which version of the palette is used.
-   */
-  getColor(palette, pixel) {
-    return Color[this.maskRegister.getEmphasis()][this.readMemory(0x3F00 + (palette << 2) + pixel) & 0x3F];
   }
 
   reset() {

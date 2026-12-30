@@ -32,37 +32,37 @@
  *
  */
 export class StatusRegister {
-  status = new Uint8Array(1);
+  status = 0;
 
   setSpriteOverflow() {
-    this.status[0] |= (1 << 5);
+    this.status = (this.status | ((1 << 5))) & 0xFF;
   }
 
   clearSpriteOverflow() {
-    this.status[0] &= ~(1 << 5);
+    this.status = (this.status & (~(1 << 5))) & 0xFF;
   }
 
   setSpriteZeroHit() {
-    this.status[0] |= (1 << 6);
+    this.status = (this.status | ((1 << 6))) & 0xFF;
   }
 
   clearSpriteZeroHit() {
-    this.status[0] &= ~(1 << 6);
+    this.status = (this.status & (~(1 << 6))) & 0xFF;
   }
 
   setVerticalBlank() {
-    this.status[0] |= (1 << 7);
+    this.status = (this.status | ((1 << 7))) & 0xFF;
   }
 
   clearVerticalBlank() {
-    this.status[0] &= ~(1 << 7);
+    this.status = (this.status & (~(1 << 7))) & 0xFF;
   }
 
   getRegister() {
-    return this.status[0];
+    return this.status;
   }
 
   reset() {
-    this.status[0] = 0x00;
+    this.status = (0x00) & 0xFF;
   }
 }
