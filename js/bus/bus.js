@@ -25,6 +25,7 @@ export class Bus {
   dmcEnabled = false;                         // Bit 4 of the last $4015 write
   dmcBanks = [];                              // Which banks the DMC's copy of cartridge memory was taken from
   stallCycles = 0;                            // CPU cycles left to wait for the DMC to read a sample byte
+  openBus = 0;                                // The last value on the CPU's data bus, read where nothing drives it
 
   // NES components
   cpu;
@@ -123,25 +124,35 @@ export class Bus {
    *  The RAM is addressed within an 8-kilobyte range. Every 2 kilobyte is mirrored. The CPU invokes this read(..) method.
    */
   read(address) {
-    if (address >= 0x0000 && address <= 0x1FFF) {
-      return this.internalRAM[address & 0x07FF];
-    } else if (address >= 0x2000 && address <= 0x3FFF) {
-      return this.ppu.readRegister(address & 0x0007);          // PPU Address range, mirrored every 8
-    } else if (address === 0x4015) {
-      return this.apuStatus.readStatus() | this.frameCounter.readStatus();
-    } else if (address === 0x4016) {
-      const data = (this.controllerState[this.CONTROLLER_1] & 0x80) >> 7;
-      // Read out the MSB of the controller status word. Ones are shifted in, so reads after the eighth return 1
-      this.controllerState[this.CONTROLLER_1] = (this.controllerState[this.CONTROLLER_1] << 1) | 1;
-      return data;
-    } else if (address === 0x4017) {
-      const data = (this.controllerState[this.CONTROLLER_2] & 0x80) >> 7;
-      // Read out the MSB of the controller status word. Ones are shifted in, so reads after the eighth return 1
-      this.controllerState[this.CONTROLLER_2] = (this.controllerState[this.CONTROLLER_2] << 1) | 1;
-      return data;
-    } else if (address >= 0x6000) {
-      return this.cartridge.readByCPU(address);
+    if (address === 0x4015) {
+      // Inside the CPU, so the data bus is neither driving bit 5 nor changed by the read
+      return this.apuStatus.readStatus() | this.frameCounter.readStatus() | (this.openBus & 0x20);
     }
+
+    let data;       // Stays undefined where nothing answers
+    if (address >= 0x0000 && address <= 0x1FFF) {
+      data = this.internalRAM[address & 0x07FF];
+    } else if (address >= 0x2000 && address <= 0x3FFF) {
+      data = this.ppu.readRegister(address & 0x0007);          // PPU Address range, mirrored every 8
+    } else if (address === 0x4016) {
+      data = this.readController(this.CONTROLLER_1);
+    } else if (address === 0x4017) {
+      data = this.readController(this.CONTROLLER_2);
+    } else if (address >= 0x6000) {
+      data = this.cartridge.readByCPU(address);
+    }
+    this.openBus = data ?? this.openBus;
+    return this.openBus;
+  }
+
+  /**
+   * Reads out the MSB of the controller status word. Ones are shifted in, so reads after the eighth return 1. A
+   * controller only drives the low bits, the top three keep what was on the bus.
+   */
+  readController(port) {
+    const bit = (this.controllerState[port] & 0x80) >> 7;
+    this.controllerState[port] = (this.controllerState[port] << 1) | 1;
+    return (this.openBus & 0xE0) | bit;
   }
 
   /**
@@ -151,6 +162,7 @@ export class Bus {
    *  followsWrite is true for a write made on the cycle right after another write to the same address.
    */
   write(address, data, followsWrite = false) {
+    this.openBus = data;
     if (address >= 0x0000 && address <= 0x1FFF) {
       this.internalRAM[address & 0x07FF] = data;
     } else if (address >= 0x2000 && address <= 0x3FFF) {    // PPU Address range. The PPU only has 8 primary registers and these are repeated throughout this range.
@@ -196,7 +208,7 @@ export class Bus {
         this.dmcBanks[i] = bank;
         const bytes = new Uint8Array(0x2000);
         for (let offset = 0; offset < bytes.length; offset++) {
-          bytes[offset] = this.read(address + offset);
+          bytes[offset] = this.cartridge.readByCPU(address + offset);   // Not a CPU read, the data bus is left alone
         }
         pages.push({address, bytes});
       }
@@ -214,6 +226,7 @@ export class Bus {
     this.dmcEnabled = false;
     this.dmcBanks = [];
     this.stallCycles = 0;
+    this.openBus = 0;
     this.cpuCycle = 0;
     for (let i = 0; i < this.controllers.length; i++) {
       this.controllers[i].reset();

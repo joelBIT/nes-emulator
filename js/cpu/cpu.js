@@ -258,6 +258,7 @@ class CPU {
    *  Address Mode: Implied
    */
   IMP() {
+    this.read(this.programCounter.get());     // The next byte is read and thrown away, this matters in I/O space
     this.fetched.set(this.accumulator.get());
     return 0;
   }
@@ -650,6 +651,7 @@ class CPU {
    *       to the call stack. Transfers control to the IRQ/BRK vector.
    */
   BRK() {
+    this.read(this.absoluteAddress.get());     // The padding byte is read and thrown away
     this.write(0x0100 + this.stackPointer.get(), (this.programCounter.get() >> 8) & 0x00FF);
 
     this.stackPointer.decrement();

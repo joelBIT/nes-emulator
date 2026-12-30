@@ -47,6 +47,12 @@ class PPU {
   addressLatch = 0x00;      // Address latch is used to indicate if write is to the low byte or the high byte
   dataBuffer = 0x00;   // When we read data from the PPU it is delayed by 1 cycle so we need to buffer that byte
 
+  // The PPU's own data bus keeps the last value moved through a register, each bit fading if it is not driven again
+  OPEN_BUS_FRAMES = 36;                       // Roughly 600 ms
+  openBus = 0x00;
+  openBusDriven = new Uint32Array(8);         // The frame in which each bit was last driven
+  frameCount = 0;
+
   // Background rendering
   background = new Background();
 
@@ -334,6 +340,7 @@ class PPU {
     this.canvas.drawImageData();
     this.scanline = -1;
     this.frameComplete = true;
+    this.frameCount++;
     this.oddFrame = !this.oddFrame;
   }
 
@@ -425,30 +432,59 @@ class PPU {
         }
 
         // The act of reading is changing the state of the device
-        const result = (this.statusRegister.getRegister() & 0xE0) | (this.dataBuffer & 0x1F);
+        this.driveOpenBus(this.statusRegister.getRegister(), 0xE0);     // Only the top three bits are driven
+        const result = this.readOpenBus();
         this.statusRegister.clearVerticalBlank();
         this.addressLatch = 0;
         return result;
       case 0x0003: // OAM Address
         break;
       case 0x0004: // OAM Data
-        return this.foreground.getOAM();
+        // Bits 2-4 of a sprite's attribute byte do not exist
+        this.driveOpenBus(this.foreground.getOAM() & ((this.foreground.OAM.getAddress() & 0x03) === 2 ? 0xE3 : 0xFF), 0xFF);
+        break;
       case 0x0005: // Scroll
         break;
       case 0x0006: // PPU Address
         break;
       case 0x0007: // PPU Data
         let data  = this.dataBuffer;
-        this.dataBuffer = this.readMemory(this.scrollVRAM.getRegister());
-        if (this.scrollVRAM.getRegister() >= 0x3F00) {   // Handle palette addresses
+        let driven = 0xFF;
+        const vramAddress = this.scrollVRAM.getRegister() & 0x3FFF;     // Past $3FFF it wraps to $0000
+        this.dataBuffer = this.readMemory(vramAddress);
+        if (vramAddress >= 0x3F00) {   // Handle palette addresses
           data = this.dataBuffer;
-          this.dataBuffer = this.readMemory(this.scrollVRAM.getRegister() - 0x1000);
+          driven = 0x3F;      // Palette entries are six bits wide
+          this.dataBuffer = this.readMemory(vramAddress - 0x1000);
         }
         this.setVRAMAddress(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
-        return data;
+        this.driveOpenBus(data, driven);
+        break;
     }
 
-    return 0x00;
+    return this.readOpenBus();      // Also all that a write-only register returns
+  }
+
+  /**
+   * @param value     the value put on the PPU's data bus
+   * @param mask      the bits that are driven, the others are left as they were
+   */
+  driveOpenBus(value, mask) {
+    this.openBus = (this.openBus & ~mask) | (value & mask);
+    for (let bit = 0; bit < 8; bit++) {
+      if (mask & (1 << bit)) {
+        this.openBusDriven[bit] = this.frameCount;
+      }
+    }
+  }
+
+  readOpenBus() {
+    for (let bit = 0; bit < 8; bit++) {
+      if (this.frameCount - this.openBusDriven[bit] > this.OPEN_BUS_FRAMES) {
+        this.openBus &= ~(1 << bit);
+      }
+    }
+    return this.openBus;
   }
 
   /**
@@ -465,6 +501,7 @@ class PPU {
    * 0x2007 DATA    allows the CPU to directly read and write to the PPU's memory
    */
   writeRegister(address, data) {
+    this.driveOpenBus(data, 0xFF);
     switch (address) {
       case 0x0000: // Control
         const alreadyEnabled = this.controlRegister.isNmiEnabled();
@@ -598,6 +635,9 @@ class PPU {
   reset() {
     this.addressLatch = 0x00;
     this.dataBuffer = 0x00;
+    this.openBus = 0x00;
+    this.openBusDriven.fill(0);
+    this.frameCount = 0;
     this.scanline = 0;
     this.cycle = 0;
     this.background.reset();
