@@ -91,21 +91,26 @@ export class TriangleChannel {
   }
 
   /**
-   * The timer is decremented twice due to the Triangle Channel being clocked twice as often as the other channels.
+   * The triangle's timer runs at the CPU clock, twice as fast as the other channels, so it is clocked twice per call.
+   * Stepping one cycle at a time gives a period of exactly reload + 1 cycles, for odd and even values alike.
    */
   clock() {
     if (this.enabled) {
-      this.sequencer.decrementTimer();
-      this.sequencer.decrementTimer();
-      if (this.sequencer.getTimer() === 0xFFFF || this.sequencer.getTimer() === 0xFFFE) {
-        this.sequencer.reloadTimer();
-        this.sequencer.setOutput(this.sequenceTable[this.index++]);      // 0 - 15, as the mixer expects
-        if (this.sequencer.getReloadValue() < 2) {
-          // ultrasonic
-          this.sequencer.setOutput(7.5);      // Stored as 7, the output is a byte
-        }
-        this.index &= 0x1F;
+      this.clockTimer();
+      this.clockTimer();
+    }
+  }
+
+  clockTimer() {
+    this.sequencer.decrementTimer();
+    if (this.sequencer.getTimer() === 0xFFFF) {
+      this.sequencer.reloadTimer();
+      this.sequencer.setOutput(this.sequenceTable[this.index++]);      // 0 - 15, as the mixer expects
+      if (this.sequencer.getReloadValue() < 2) {
+        // ultrasonic
+        this.sequencer.setOutput(7.5);      // Stored as 7, the output is a byte
       }
+      this.index &= 0x1F;
     }
   }
 
