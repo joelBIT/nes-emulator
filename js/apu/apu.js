@@ -14,6 +14,7 @@ export class APU {
   globalTime = 0.0;
   frameClockCounter = new Uint32Array(1);   // Used to maintain the musical timing of the APU
   clockCounter = new Uint32Array(1);
+  fiveStep = false;                         // Sequence selected by bit 7 of $4017
 
   //  Square wave 1 channel
   square1Output = 0.0;
@@ -51,59 +52,50 @@ export class APU {
   }
 
   /**
+   * Quarter frame "beats" adjust the volume envelopes and the triangle's linear counter.
+   */
+  clockQuarterFrame() {
+    this.squareChannel1.clockEnvelope();
+    this.squareChannel2.clockEnvelope();
+    this.noiseChannel.clockEnvelope();
+    this.triangleChannel.clockLinearCounter();
+  }
+
+  /**
+   * Half frame "beats" adjust the note lengths and frequency sweepers.
+   */
+  clockHalfFrame() {
+    this.squareChannel1.clockCounter();
+    this.squareChannel2.clockCounter();
+    this.noiseChannel.clockCounter();
+    this.squareChannel1.clockSweeper();
+    this.squareChannel2.clockSweeper();
+    this.triangleChannel.clockCounter();
+  }
+
+  /**
    * Runs at half the speed of the CPU clock. Thus, the PPU clock is 6 times faster than the APU clock.
    *
    * Depending on the frame count, we set a flag to tell us where we are in the sequence. Essentially, changes
    * to notes only occur at these intervals, meaning, in a way, this is responsible for ensuring musical time is maintained.
    */
   clock() {
-    let quarterFrameClock = false;      // Indicates quarter of the frame
-    let halfFrameClock = false;         // Indicates half of the frame
-
     this.globalTime += (0.3333333333 / 1789773);
 
     if (this.clockCounter[0] % 6 === 0) {
 
       this.frameClockCounter[0]++;
+      const step = this.frameClockCounter[0];
+      const lastStep = this.fiveStep ? 18641 : 14915;
 
-      // 4-Step Sequence Mode
-      if (this.frameClockCounter[0] === 3729) {
-        quarterFrameClock = true;
+      if (step === 3729 || step === 7457 || step === 11186 || step === lastStep) {
+        this.clockQuarterFrame();
       }
-
-      if (this.frameClockCounter[0] === 7457) {
-        quarterFrameClock = true;
-        halfFrameClock = true;
+      if (step === 7457 || step === lastStep) {
+        this.clockHalfFrame();
       }
-
-      if (this.frameClockCounter[0] === 11186) {
-        quarterFrameClock = true;
-      }
-
-      if (this.frameClockCounter[0] === 14916) {
-        quarterFrameClock = true;
-        halfFrameClock = true;
+      if (step >= lastStep) {
         this.frameClockCounter[0] = 0;
-      }
-
-      // Quarter frame "beats" adjust the volume envelope
-      if (quarterFrameClock) {
-        this.squareChannel1.clockEnvelope();
-        this.squareChannel2.clockEnvelope();
-        this.noiseChannel.clockEnvelope();
-
-        this.triangleChannel.clockLinearCounter();    // The linear counter is clocked at 240 Hz (1/4 framerate)
-      }
-
-      // Half frame "beats" adjust the note length and frequency sweepers
-      if (halfFrameClock) {
-        this.squareChannel1.clockCounter();
-        this.squareChannel2.clockCounter();
-        this.noiseChannel.clockCounter();
-        this.squareChannel1.clockSweeper();
-        this.squareChannel2.clockSweeper();
-
-        this.triangleChannel.clockCounter();
       }
 
       this.squareChannel1.clock();
@@ -346,7 +338,13 @@ export class APU {
         }
         break;
 
-      case 0x4017:
+      case 0x4017:      // Restarts the frame sequence. Selecting the 5-step sequence also clocks everything at once.
+        this.fiveStep = (data & 0x80) !== 0;
+        this.frameClockCounter[0] = 0;
+        if (this.fiveStep) {
+          this.clockQuarterFrame();
+          this.clockHalfFrame();
+        }
         break;
 
       case 0x5000:
@@ -370,6 +368,7 @@ export class APU {
     this.globalTime = 0.0;
     this.frameClockCounter[0] = 0x00000000;
     this.clockCounter[0] = 0x00000000;
+    this.fiveStep = false;
     this.square1Output = 0.0;
     this.square2Output = 0.0;
     this.triangleOutput = 0.0;

@@ -23,6 +23,7 @@ export class Bus {
   apuStatus = new ApuStatus();
   dmcEnabled = false;                         // Bit 4 of the last $4015 write
   dmcBanks = [];                              // Which banks the DMC's copy of cartridge memory was taken from
+  stallCycles = 0;                            // CPU cycles left to wait for the DMC to read a sample byte
 
   // NES components
   cpu;
@@ -75,7 +76,13 @@ export class Bus {
     if (this.systemClock.isTimeToClockCPU()) {
       this.frameCounter.clock();      // Keeps running while DMA halts the CPU
       this.apuStatus.clock(this.frameCounter.halfFrame);
-      if (this.dma.isTransfer()) {
+      if (this.apuStatus.fetched) {
+        // Usually 4 cycles. During OAM DMA it costs 2, which also keeps that DMA's reads and writes on their cycles.
+        this.stallCycles = this.dma.isTransfer() ? 2 : 4;
+      }
+      if (this.stallCycles > 0) {
+        this.stallCycles--;
+      } else if (this.dma.isTransfer()) {
         if (this.dma.isDummy()) {
           if (this.systemClock.isTimeToAllowDMA()) {
             this.dma.setDummy(false);
@@ -155,6 +162,7 @@ export class Bus {
       }
     } else if (address === 0x4017) {
       this.frameCounter.write(data, this.systemClock.isTimeToReadBus());
+      this.writes.push({address: address, data: data});     // The APU in the audio thread follows the same sequence
     } else if (address >= 0x6000) {
       this.cartridge.writeByCPU(address, data);
       if (this.dmcEnabled) {      // The write may have switched banks under a sample that is playing
@@ -195,6 +203,7 @@ export class Bus {
     this.apuStatus.reset();
     this.dmcEnabled = false;
     this.dmcBanks = [];
+    this.stallCycles = 0;
     for (let i = 0; i < this.controllers.length; i++) {
       this.controllers[i].reset();
     }

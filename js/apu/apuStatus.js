@@ -17,6 +17,7 @@ export class ApuStatus {
    * @param halfFrame     true when the frame counter clocks the length counters
    */
   clock(halfFrame) {
+    this.fetched = false;
     if (halfFrame) {
       this.lengthCounters.forEach((counter, i) => counter.clock(this.enabled[i]));
     }
@@ -29,6 +30,7 @@ export class ApuStatus {
   clockDMC() {
     if (this.bufferEmpty && this.bytesRemaining > 0) {
       this.bufferEmpty = false;
+      this.fetched = true;      // The CPU is halted while the byte is read, see the bus
       this.bytesRemaining--;
       if (this.bytesRemaining === 0) {
         if (this.loop) {
@@ -132,5 +134,6 @@ export class ApuStatus {
     this.bufferEmpty = true;
     this.sampleLength = 1;
     this.bytesRemaining = 0;
+    this.fetched = false;
   }
 }
