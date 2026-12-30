@@ -87,6 +87,18 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
     - 6-irq_flag_timing.nes :heavy_check_mark:
     - 7-dmc_basics.nes :heavy_check_mark:
     - 8-dmc_rates.nes :heavy_check_mark:
+  - blargg_apu_2005.07.30 test passes
+    - 01.len_ctr.nes :heavy_check_mark:
+    - 02.len_table.nes :heavy_check_mark:
+    - 03.irq_flag.nes :heavy_check_mark:
+    - 04.clock_jitter.nes :heavy_check_mark:
+    - 05.len_timing_mode0.nes :heavy_check_mark:
+    - 06.len_timing_mode1.nes :heavy_check_mark:
+    - 07.irq_flag_timing.nes :heavy_check_mark:
+    - 08.irq_timing.nes :heavy_check_mark:
+    - 09.reset_timing.nes :heavy_check_mark:
+    - 10.len_halt_timing.nes :heavy_check_mark:
+    - 11.len_reload_timing.nes :heavy_check_mark:
 
 <br><br>
 
