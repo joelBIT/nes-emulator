@@ -147,6 +147,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 180: UxROM with the first bank fixed
       - Mapper 185: CNROM with copy protection
       - Mapper 206: DxROM (Namco 108)
+      - Mapper 207: Taito X1-005, Fudou Myouou Den
       - Mapper 210: Namco 175 and 340
       - Mapper 225: ET-4310 and K-1010 multicarts
       - Mapper 226: 76-in-1 and 42-in-1 multicarts
