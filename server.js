@@ -1,5 +1,6 @@
 const httpInstance = require('http');
 const portNumber = 8080;
+const hostName = '127.0.0.1';     // Only this computer can connect
 const fs = require('fs');
 const path = require('path');
 
@@ -42,7 +43,7 @@ function notFound(response) {
   response.end('Error: File not found');
 }
 
-httpServer.listen(portNumber, () => {
+httpServer.listen(portNumber, hostName, () => {
   console.log('Server is listening on port ' + portNumber);
 });
 
