@@ -24,7 +24,8 @@ export class Bus {
   frameCounter = new FrameCounter();
   apuStatus = new ApuStatus();
   dmcEnabled = false;                         // Bit 4 of the last $4015 write
-  dmcBanks = [];                              // Which banks the DMC's copy of cartridge memory was taken from
+  dmcSources = [];                            // Where the DMC's copy of cartridge memory was taken from, per 4 KB
+  dmcPages = [];                              // The bytes of that copy, per 8 KB page
   stallCycles = 0;                            // CPU cycles left to wait for the DMC to read a sample byte
   openBus = 0;                                // The last value on the CPU's data bus, read where nothing drives it
 
@@ -182,7 +183,7 @@ export class Bus {
       if (address === 0x4015) {
         this.dmcEnabled = (data & 0x10) !== 0;
         if (this.dmcEnabled) {
-          write.pages = this.changedDMCPages();
+          write.pages = this.changedDMCPages(true);
         }
       }
       this.writes.push(write);      // Postpone write to the APU
@@ -215,22 +216,42 @@ export class Bus {
 
   /**
    *  The DMC runs in the audio thread, which cannot read cartridge memory, so it keeps a copy. This returns the 8 KB
-   *  pages that have been switched since they were last sent. Samples start in $C000-$FFFF and can wrap to $8000.
+   *  pages that have changed since they were last sent. Samples start in $C000-$FFFF and can wrap to $8000. Mappers
+   *  switch banks as small as 4 KB, so both halves of a page are checked.
+   *
+   *  @param checkRAM   also compare the contents of pages in cartridge RAM, which change without any bank switch
    */
-  changedDMCPages() {
+  changedDMCPages(checkRAM = false) {
     const pages = [];
     DMC_PAGES.forEach((address, i) => {
-      const bank = this.cartridge.getMapper().mapReadByCPU(address);     // Where in the program ROM the page comes from
-      if (bank !== this.dmcBanks[i]) {
-        this.dmcBanks[i] = bank;
-        const bytes = new Uint8Array(0x2000);
-        for (let offset = 0; offset < bytes.length; offset++) {
-          bytes[offset] = this.cartridge.readByCPU(address + offset);   // Not a CPU read, the data bus is left alone
-        }
+      const low = this.dmcSource(address);
+      const high = this.dmcSource(address + 0x1000);
+      const switched = low !== this.dmcSources[2 * i] || high !== this.dmcSources[2 * i + 1];
+      if (!switched && !(checkRAM && (low < -1 || high < -1))) {
+        return;
+      }
+      this.dmcSources[2 * i] = low;
+      this.dmcSources[2 * i + 1] = high;
+      const bytes = new Uint8Array(0x2000);
+      for (let offset = 0; offset < bytes.length; offset++) {
+        bytes[offset] = this.cartridge.readByCPU(address + offset);   // Not a CPU read, the data bus is left alone
+      }
+      if (switched || bytes.some((byte, offset) => byte !== this.dmcPages[i][offset])) {
+        this.dmcPages[i] = bytes;
         pages.push({address, bytes});
       }
     });
     return pages;
+  }
+
+  /**
+   *  @returns {number}   where an address is read from: an offset in program ROM, -1 for nothing, or below -1 for an
+   *                      offset in cartridge RAM
+   */
+  dmcSource(address) {
+    const mapper = this.cartridge.getMapper();
+    const ramOffset = mapper.mapProgramRAM(address);
+    return ramOffset >= 0 ? -2 - ramOffset : mapper.mapReadByCPU(address);
   }
 
   reset() {
@@ -241,7 +262,8 @@ export class Bus {
     this.frameCounter.reset();
     this.apuStatus.reset();
     this.dmcEnabled = false;
-    this.dmcBanks = [];
+    this.dmcSources = [];
+    this.dmcPages = [];
     this.stallCycles = 0;
     this.openBus = 0;
     this.strobe = false;

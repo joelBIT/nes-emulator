@@ -27,9 +27,4 @@ export class MapperSeventyFour extends MapperFour {
   mapCharacterRAM(address) {
     return super.mapReadByPPU(address) - this.FIRST_RAM_BANK * this.ONE_KILOBYTE_BANK;
   }
-
-  reset() {
-    super.reset();
-    this.bankRegister.programBanksMask = 0xFF;      // All eight bits of a PRG bank number are wired
-  }
 }

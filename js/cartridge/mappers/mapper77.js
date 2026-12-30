@@ -70,6 +70,7 @@ export class MapperSeventySeven extends BankedMapper {
 
   reset() {
     super.reset();
+    this.setProgram32(0);
     this.nameTableRam.fill(0);
   }
 }

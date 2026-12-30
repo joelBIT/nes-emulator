@@ -2,41 +2,22 @@ import { Mirror } from "../../mirror.js";
 import { Mapper } from "./mapper.js";
 
 /**
- *  MMC3 has only 6-bit bank registers, hence a 512 KiB PRG-ROM limit.
+ *  The MMC3 has 6-bit PRG bank registers, hence a 512 KiB PRG-ROM limit. All eight bits are kept here: a ROM within the
+ *  limit wraps around by its size, which ignores the top bits, and larger ones (and the boards of Mapper 74) need them.
  */
 class BankRegister {
   register = new Uint32Array(8);
-  programBanksMask = 0x1F;
 
   getRegisterData(register) {
     return this.register[register];
   }
 
   /**
-   * Decide mask for converting 16kb program banks into 8kb banks for bank swapping.
-   *
-   * @param programBanks are in sizes of 16kb
-   */
-  setNumberOfProgramBanks(programBanks) {
-    if (programBanks <= 8) {
-      this.programBanksMask = 0xF;    // 16 (0 - 15) 8kb banks
-    } else if (programBanks === 16) {
-      this.programBanksMask = 0x1F;   // 32 (0 - 31) 8kb banks
-    } else if (programBanks === 32) {
-      this.programBanksMask = 0x3F;   // 64 (0 - 63) 8kb banks
-    }
-  }
-
-  /**
-   * R6 and R7 will ignore the top two bits, as the MMC3 has only 6 PRG ROM address lines. The programBanksMask is used
-   * to convert the data parameter into a value that is within the valid range of 8kb banks used for the current game.
    * R0 and R1 ignore the bottom bit, as the value written still counts banks in 1KB units but odd numbered banks
    * cannot be selected.
    */
   setData(register, data) {
-    if (register === 6 || register === 7) {
-      this.register[register] = data & this.programBanksMask;
-    } else if (register === 0 || register === 1) {
+    if (register === 0 || register === 1) {
       this.register[register] = data & 0xFE;      // 2 KB banks start on an even 1 KB bank
     } else {
       this.register[register] = data;
@@ -52,7 +33,6 @@ class BankRegister {
    * 6 and 7 corresponds to 8kb.
    */
   reset() {
-    this.programBanksMask = 0x1F;
     this.register[0] = 0;   // 2kb character bank
     this.register[1] = 2;   // 2kb character bank, value is 2 because register 0 corresponds to a 2kb bank
     this.register[2] = 4;   // 1kb character bank, value is 4 because register 1 corresponds to a 2kb bank
@@ -392,7 +372,6 @@ export class MapperFour extends Mapper {
 
     this.programBank[3] = (this.programBanks * 2 - 1);    // Fixed to the last bank, never changes
     this.bankRegister.reset();
-    this.bankRegister.setNumberOfProgramBanks(this.programBanks);
     this.updateProgramBanks();
     this.updateCharacterBanks();
 

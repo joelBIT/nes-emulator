@@ -43,4 +43,9 @@ export class MapperEightySix extends BankedMapper {
   handlesProgramRAM() {
     return true;
   }
+
+  reset() {
+    super.reset();
+    this.setProgram32(0);
+  }
 }
