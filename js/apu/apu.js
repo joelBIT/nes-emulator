@@ -11,10 +11,14 @@ import { DeltaModulationChannel } from "./channels/dmc.js";
  * sounds, they need to be enabled. Channels are toggled on and off via port $4015.
  */
 export class APU {
-  globalTime = 0.0;
   frameClockCounter = new Uint32Array(1);   // Used to maintain the musical timing of the APU
   clockCounter = new Uint32Array(1);
   fiveStep = false;                         // Sequence selected by bit 7 of $4017
+
+  // The square channels' levels since the last output sample, see mixedOutputSample()
+  square1Sum = 0;
+  square2Sum = 0;
+  summedClocks = 0;
 
   //  Square wave 1 channel
   square1Output = 0.0;
@@ -40,9 +44,15 @@ export class APU {
    * All output samples from the channels get mixed together. As in the NES, the mixing is not linear: the two square
    * channels share one output, and the triangle, noise and DMC share another, where a high DMC level makes the triangle
    * and noise quieter. The channel outputs are levels of 0 - 15, and 0 - 127 for the DMC.
+   *
+   * The square channels change level far more often than a sample is taken, so their average since the previous sample
+   * is used. Picking single values would fold the high harmonics back as false tones.
    */
   mixedOutputSample() {
-    const square = this.square1Output + this.square2Output;
+    const square = this.summedClocks > 0
+        ? (this.square1Sum + this.square2Sum) / this.summedClocks
+        : this.square1Output + this.square2Output;
+    this.square1Sum = this.square2Sum = this.summedClocks = 0;
     const squareOut = square === 0 ? 0 : 95.88 / (8128 / square + 100);
 
     const tnd = this.triangleOutput / 8227 + this.noiseOutput / 12241 + this.dmcOutput / 22638;
@@ -80,8 +90,6 @@ export class APU {
    * to notes only occur at these intervals, meaning, in a way, this is responsible for ensuring musical time is maintained.
    */
   clock() {
-    this.globalTime += (0.3333333333 / 1789773);
-
     if (this.clockCounter[0] % 6 === 0) {
 
       this.frameClockCounter[0]++;
@@ -99,10 +107,10 @@ export class APU {
       }
 
       this.squareChannel1.clock();
-      this.square1Output = this.squareChannel1.getOutput(this.globalTime);
+      this.square1Output = this.squareChannel1.getOutput();
 
       this.squareChannel2.clock();
-      this.square2Output = this.squareChannel2.getOutput(this.globalTime);
+      this.square2Output = this.squareChannel2.getOutput();
 
       this.triangleChannel.clock();
       this.triangleOutput = this.triangleChannel.getOutput();
@@ -123,6 +131,10 @@ export class APU {
       if (!this.noiseChannel.isEnabled()) {
         this.noiseOutput = 0.0;
       }
+
+      this.square1Sum += this.square1Output;
+      this.square2Sum += this.square2Output;
+      this.summedClocks++;
     }
 
     this.squareChannel1.trackSweeper();
@@ -159,7 +171,6 @@ export class APU {
        */
       case 0x4000:
         this.squareChannel1.setDuty((data & 0xC0) >> 6);
-        this.squareChannel1.setSequence();
         this.squareChannel1.setHalt(data & 0x20);
         this.squareChannel1.setVolume(data & 0x0F);
         this.squareChannel1.disableEnvelope(data & 0x10);
@@ -177,7 +188,7 @@ export class APU {
       case 0x4003:
         this.squareChannel1.setReloadValue(((data & 0x07) << 8) | (this.squareChannel1.getSequencerReload() & 0x00FF));
         this.squareChannel1.reloadTimer();
-        this.squareChannel1.setSequence();
+        this.squareChannel1.restartSequence();
         if (this.squareChannel1.isEnabled()) {
           this.squareChannel1.setCounter((data & 0xF8) >> 3);
         }
@@ -198,7 +209,6 @@ export class APU {
         this.squareChannel2.setVolume(data & 0x0F);
         this.squareChannel2.disableEnvelope(data & 0x10);
         this.squareChannel2.haltCounter(data & 0x20);
-        this.squareChannel2.setSequence();
         break;
 
       case 0x4005:
@@ -216,7 +226,7 @@ export class APU {
           this.squareChannel2.setCounter((data & 0xF8) >> 3);
         }
         this.squareChannel2.startEnvelope();
-        this.squareChannel2.setSequence();
+        this.squareChannel2.restartSequence();
         break;
 
 
@@ -365,12 +375,12 @@ export class APU {
     this.squareChannel2.reset();
     this.squareChannel1.reset();
     this.deltaModulationChannel.reset();
-    this.globalTime = 0.0;
     this.frameClockCounter[0] = 0x00000000;
     this.clockCounter[0] = 0x00000000;
     this.fiveStep = false;
     this.square1Output = 0.0;
     this.square2Output = 0.0;
+    this.square1Sum = this.square2Sum = this.summedClocks = 0;
     this.triangleOutput = 0.0;
     this.noiseOutput = 0.0;
     this.dmcOutput = 0.0;
