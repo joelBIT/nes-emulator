@@ -21,7 +21,7 @@ const BRANCHES = new Set(['BCC', 'BCS', 'BEQ', 'BMI', 'BNE', 'BPL', 'BVC', 'BVS'
 const VECTOR_CHOICE = 3;
 
 class CPU {
-  instructions = new Map();
+  instructions = new Array(256);     // Indexed by operation code
   accumulator = new Accumulator();
   registerX = new RegisterX();
   registerY = new RegisterY();
@@ -75,7 +75,7 @@ class CPU {
    *  Addressing mode IMP does not have anything to fetch because those operations have no operand.
    */
   fetch() {
-    if (!this.instructions.get(this.operationCode.get()).addressMode.name.includes("IMP")) {
+    if (!this.instructions[this.operationCode.get()].implied) {
       this.fetched.set(this.read(this.absoluteAddress.get()));
     }
   }
@@ -99,7 +99,7 @@ class CPU {
       } else {
         this.operationCode.set(this.read(this.programCounter.get()));
         this.programCounter.increment();
-        this.instruction = this.instructions.get(this.operationCode.get());
+        this.instruction = this.instructions[this.operationCode.get()];
         this.cycles = this.instruction.cycles + this.pageCrossCycles();
       }
     }
@@ -151,7 +151,7 @@ class CPU {
    *  before the instruction executes. Only the operand bytes and zero page are read, which has no side effects.
    */
   pageCrossCycles() {
-    const mode = this.instruction.addressMode.name.slice(-3);    // Names of bound functions start with "bound "
+    const mode = this.instruction.addressMode.name;
     if (!PAGE_CROSS_OPERATIONS.has(this.instruction.name)) {
       return 0;
     }
@@ -170,15 +170,15 @@ class CPU {
   createInstructions() {
     for (const opcode in OfficialOperations) {
       OfficialOperations[opcode].forEach(operation => {
-        this.instructions.set(operation.opcode, new Instruction(opcode, operation.cycles, this[opcode].bind(this),
-          new AddressMode(operation.addressMode, this[operation.addressMode].bind(this))));
+        this.instructions[operation.opcode] = new Instruction(opcode, operation.cycles, this[opcode].bind(this),
+          new AddressMode(operation.addressMode, this[operation.addressMode].bind(this)));
       });
     }
 
     for (const opcode in UnofficialOperations) {
       UnofficialOperations[opcode].forEach(operation => {
-        this.instructions.set(operation.opcode, new Instruction(opcode, operation.cycles, this[opcode].bind(this),
-          new AddressMode(operation.addressMode, this[operation.addressMode].bind(this))));
+        this.instructions[operation.opcode] = new Instruction(opcode, operation.cycles, this[opcode].bind(this),
+          new AddressMode(operation.addressMode, this[operation.addressMode].bind(this)));
       });
     }
   }
@@ -389,7 +389,7 @@ class CPU {
    * @param index     the value of the index register
    */
   dummyRead(base, index) {
-    const name = this.instructions.get(this.operationCode.get()).name;
+    const name = this.instructions[this.operationCode.get()].name;
     const carry = (base & 0x00FF) + index > 0x00FF;
     if (name !== 'XXX' && (carry || !PAGE_CROSS_OPERATIONS.has(name))) {
       this.read((base & 0xFF00) | ((base + index) & 0x00FF));
@@ -545,7 +545,7 @@ class CPU {
     (this.tempValue.get() & 0x00FF) === 0x00 ? this.statusRegister.setFlag(Flags.Z) : this.statusRegister.clearFlag(Flags.Z);
     this.tempValue.get() & 0x80 ? this.statusRegister.setFlag(Flags.N) : this.statusRegister.clearFlag(Flags.N);
 
-    if (this.instructions.get(this.operationCode.get()).addressMode.name.includes("IMP")) {
+    if (this.instructions[this.operationCode.get()].implied) {
       this.accumulator.set(this.tempValue.get() & 0x00FF);
     } else {
       this.writeModified(this.tempValue.get() & 0x00FF);
@@ -953,7 +953,7 @@ class CPU {
     (this.tempValue.get() & 0x00FF) === 0x0000 ? this.statusRegister.setFlag(Flags.Z) : this.statusRegister.clearFlag(Flags.Z);
     this.tempValue.get() & 0x0080 ? this.statusRegister.setFlag(Flags.N) : this.statusRegister.clearFlag(Flags.N);
 
-    if (this.instructions.get(this.operationCode.get()).addressMode.name.includes("IMP")) {
+    if (this.instructions[this.operationCode.get()].implied) {
       this.accumulator.set(this.tempValue.get() & 0x00FF);
     } else {
       this.writeModified(this.tempValue.get() & 0x00FF);
@@ -1050,7 +1050,7 @@ class CPU {
     (this.tempValue.get() & 0x00FF) === 0x0000 ? this.statusRegister.setFlag(Flags.Z) : this.statusRegister.clearFlag(Flags.Z);
     this.tempValue.get() & 0x0080 ? this.statusRegister.setFlag(Flags.N) : this.statusRegister.clearFlag(Flags.N);
 
-    if (this.instructions.get(this.operationCode.get()).addressMode.name.includes("IMP")) {
+    if (this.instructions[this.operationCode.get()].implied) {
       this.accumulator.set(this.tempValue.get() & 0x00FF);
     } else {
       this.writeModified(this.tempValue.get() & 0x00FF);
@@ -1070,7 +1070,7 @@ class CPU {
     (this.tempValue.get() & 0x00FF) === 0x00 ? this.statusRegister.setFlag(Flags.Z) : this.statusRegister.clearFlag(Flags.Z);
     this.tempValue.get() & 0x0080 ? this.statusRegister.setFlag(Flags.N) : this.statusRegister.clearFlag(Flags.N);
 
-    if (this.instructions.get(this.operationCode.get()).addressMode.name.includes("IMP")) {
+    if (this.instructions[this.operationCode.get()].implied) {
       this.accumulator.set(this.tempValue.get() & 0x00FF);
     } else {
       this.writeModified(this.tempValue.get() & 0x00FF);

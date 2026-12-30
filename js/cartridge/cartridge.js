@@ -6,6 +6,7 @@ import { MapperTwo } from "./mappers/mapper2.js";
 import { MapperThree } from "./mappers/mapper3.js";
 import { MapperSixtySix } from "./mappers/mapper66.js";
 import { MapperFour } from "./mappers/mapper4.js";
+import { MapperFive } from "./mappers/mapper5.js";
 import { MapperSeven } from "./mappers/mapper7.js";
 import { CharacterROM } from "./memory/characterROM.js";
 import { ProgramROM } from "./memory/programROM.js";
@@ -73,6 +74,13 @@ export class Cartridge {
    * @returns {number}    the data read from the given address in program memory
    */
   readByCPU(address) {
+    if (address < 0x6000) {
+      return this.mapper.readRegister(address);
+    }
+    const ramOffset = this.mapper.mapProgramRAM(address);
+    if (ramOffset >= 0) {
+      return this.programRAM.read(ramOffset);
+    }
     if (address >= 0x6000 && address <= 0x7FFF) {
       if (!this.mapper.handlesProgramRAM()) {
         return this.programRAM.read(address);
@@ -89,6 +97,17 @@ export class Cartridge {
    * @param data            data to be written, or used to switch banks and other settings
    */
   writeByCPU(address, data, followsWrite = false) {
+    if (address < 0x6000) {
+      this.mapper.writeRegister(address, data);
+      return;
+    }
+    const ramOffset = this.mapper.mapProgramRAM(address);
+    if (ramOffset >= 0) {
+      if (this.mapper.isProgramRAMWritable()) {
+        this.programRAM.write(ramOffset, data);
+      }
+      return;
+    }
     if (address >= 0x6000 && address <= 0x7FFF) {
       if (!this.mapper.handlesProgramRAM()) {
         this.programRAM.write(address, data);
@@ -191,6 +210,10 @@ export class Cartridge {
         break;
       case 4:
         this.mapper = new MapperFour(this.programBanks, this.characterBanks);
+        break;
+      case 5:
+        this.mapper = new MapperFive(this.programBanks, this.characterBanks);
+        this.programRAM = new ProgramRAM(0x10000);      // The header does not tell, this is the most a board has
         break;
       case 7:
         this.mapper = new MapperSeven(this.programBanks, this.characterBanks);

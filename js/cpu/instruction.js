@@ -5,6 +5,7 @@
  * cycles: the number of clock cycles required to finish execution
  * operation: the operation to be performed
  * addressMode: the addressing mode used in this instruction
+ * implied: true if there is no operand in memory, so that shifts and rotates work on the accumulator
  */
 export class Instruction {
   constructor(name, cycles, operation, addressMode) {
@@ -12,6 +13,7 @@ export class Instruction {
     this.cycles = cycles;
     this.operation = operation;
     this.addressMode = addressMode;
+    this.implied = addressMode.name === 'IMP';
   }
 }
 

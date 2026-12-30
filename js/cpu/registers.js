@@ -2,14 +2,14 @@
  * Facilitates the use of 8-bit addresses and values.
  */
 export class Register8Bits {
-  register = new DataView(new ArrayBuffer(1));
+  register = 0;
 
   get() {
-    return this.register.getUint8(0);
+    return this.register;
   }
 
   set(value) {
-    this.register.setUint8(0, value);
+    this.register = value & 0xFF;     // Wraps around, as the hardware does
   }
 }
 
@@ -17,14 +17,14 @@ export class Register8Bits {
  * Facilitates the use of 16-bit addresses and values.
  */
 export class Register16Bits {
-  register = new DataView(new ArrayBuffer(2));
+  register = 0;
 
   get() {
-    return this.register.getUint16(0);
+    return this.register;
   }
 
   set(value) {
-    this.register.setUint16(0, value);
+    this.register = value & 0xFFFF;     // Wraps around, as the hardware does
   }
 }
 

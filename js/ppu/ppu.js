@@ -9,6 +9,7 @@ import { Background } from "./background/background.js";
 import { Foreground } from "./foreground/foreground.js";
 import { Pixel, Type } from "./pixel.js";
 import { Canvas } from "./canvas.js";
+import { Fetch } from "../cartridge/mappers/mapper.js";
 
 /**
  * Picture Processing Unit - generates a composite video signal with 240 lines of pixels to a screen.
@@ -177,6 +178,8 @@ class PPU {
               ************************
        */
         
+      this.cartridge.getMapper().fetchKind = Fetch.BACKGROUND;
+
       if (this.scanline <= 0 && this.cycle === 0) {
         this.statusRegister.reset();
         this.foreground.clearShifters();
@@ -281,6 +284,11 @@ class PPU {
       this.canvas.setCanvasImageData(this.cycle - 1, this.scanline, this.getColor(palette, pixel));
     }
 
+    if (this.cycle === 4 && this.scanline >= this.VISIBLE_FRAME_START && this.scanline <= this.POST_RENDER_IDLE_LINE) {
+      this.cartridge.getMapper().detectScanline(this.scanline < this.POST_RENDER_IDLE_LINE
+        && Boolean(this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()));
+    }
+
     if (this.maskRegister.getRenderBackground() || this.maskRegister.getRenderSprites()) {
       if (this.cycle === 260 && this.scanline < this.POST_RENDER_IDLE_LINE) {
         this.cartridge.getMapper().scanLine();
@@ -301,6 +309,7 @@ class PPU {
    * At the end of a scanline, prepare the sprite shifters with the 8 or less selected sprites.
    */
   loadSpritePatternsForNextScanline() {
+    this.cartridge.getMapper().fetchKind = Fetch.SPRITE;
     for (let i = 0, sprite = 0; i < this.foreground.getSpriteCount(); i++, sprite += this.SPRITE_BYTES) {
       this.foreground.clearSpriteData();
       if (this.controlRegister.isSpriteSize8by8()) {
@@ -455,6 +464,7 @@ class PPU {
       case 0x0006: // PPU Address
         break;
       case 0x0007: // PPU Data
+        this.cartridge.getMapper().fetchKind = Fetch.DATA;
         let data  = this.dataBuffer;
         let driven = 0xFF;
         const vramAddress = this.scrollVRAM.getRegister() & 0x3FFF;     // Past $3FFF it wraps to $0000
@@ -509,6 +519,9 @@ class PPU {
    */
   writeRegister(address, data) {
     this.driveOpenBus(data, 0xFF);
+    if (address <= 0x0001) {
+      this.cartridge.getMapper().ppuRegisterWritten(address, data);
+    }
     switch (address) {
       case 0x0000: // Control
         const alreadyEnabled = this.controlRegister.isNmiEnabled();
@@ -561,6 +574,7 @@ class PPU {
         }
         break;
       case 0x0007: // PPU Data
+        this.cartridge.getMapper().fetchKind = Fetch.DATA;
         this.writeMemory(this.scrollVRAM.getRegister(), data);
         this.setVRAMAddress(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
         break;
@@ -589,7 +603,11 @@ class PPU {
       return this.cartridge.readByPPU(address);
     } else if (address >= 0x2000 && address <= 0x3EFF) {
       address &= 0x0FFF;
-      if (this.cartridge.getMapper().hasCharacterNameTables()) {
+      const mapper = this.cartridge.getMapper();
+      if (mapper.handlesNameTables()) {
+        return mapper.readNameTable(address, this.nameTables);
+      }
+      if (mapper.hasCharacterNameTables()) {
         return this.cartridge.readNameTableByPPU(address);
       }
       return this.nameTables.read(address, this.cartridge.getMirror());
@@ -615,7 +633,10 @@ class PPU {
       this.cartridge.writeByPPU(address, data);
     } else if (address >= 0x2000 && address <= 0x3EFF) {
       address &= 0x0FFF;
-      if (!this.cartridge.getMapper().hasCharacterNameTables()) {      // CHR ROM cannot be written
+      const mapper = this.cartridge.getMapper();
+      if (mapper.handlesNameTables()) {
+        mapper.writeNameTable(address, data, this.nameTables);
+      } else if (!mapper.hasCharacterNameTables()) {      // CHR ROM cannot be written
         this.nameTables.write(address, data, this.cartridge.getMirror());
       }
     } else if (address >= 0x3F00 && address <= 0x3FFF) {

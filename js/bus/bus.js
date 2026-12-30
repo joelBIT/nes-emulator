@@ -139,7 +139,7 @@ export class Bus {
       data = this.readController(this.CONTROLLER_1);
     } else if (address === 0x4017) {
       data = this.readController(this.CONTROLLER_2);
-    } else if (address >= 0x6000) {
+    } else if (address >= 0x5000) {
       data = this.cartridge.readByCPU(address);
     }
     this.openBus = data ?? this.openBus;
@@ -198,7 +198,7 @@ export class Bus {
     } else if (address === 0x4017) {
       this.frameCounter.write(data, this.systemClock.isTimeToReadBus());
       this.writes.push({address: address, data: data});     // The APU in the audio thread follows the same sequence
-    } else if (address >= 0x6000) {
+    } else if (address >= 0x5000) {
       this.cartridge.writeByCPU(address, data, followsWrite);
       if (this.dmcEnabled) {      // The write may have switched banks under a sample that is playing
         const pages = this.changedDMCPages();

@@ -1,5 +1,12 @@
 import { Mirror } from "../../mirror.js";
 
+// What the PPU is reading or writing memory for. Some mappers give each its own banks.
+export const Fetch = Object.freeze({
+  BACKGROUND: 0,
+  SPRITE: 1,
+  DATA: 2           // The CPU, through $2007
+});
+
 /**
  * A Mapper takes the incoming addresses from both buses and transform them to the correct memory location on
  * the Cartridge. Thus, the CPU is oblivious to the data it is reading and writing. The same goes for the PPU.
@@ -20,6 +27,7 @@ import { Mirror } from "../../mirror.js";
 export class Mapper {
   programBanks;
   characterBanks;
+  fetchKind = Fetch.DATA;       // Kept up to date by the PPU
   ONE_KILOBYTE_BANK = 0x400;
   TWO_KILOBYTES_BANK = 0x800;
   FOUR_KILOBYTES_BANK = 0x1000;
@@ -129,6 +137,59 @@ export class Mapper {
    */
   handlesProgramRAM() {
     return false;
+  }
+
+  /**
+   * @returns {number} where in PRG RAM an address is, if the mapper has RAM mapped there, otherwise -1
+   */
+  mapProgramRAM(address) {
+    return -1;
+  }
+
+  isProgramRAMWritable() {
+    return true;
+  }
+
+  /**
+   * A read of $5000-$5FFF. Undefined where the mapper has nothing.
+   */
+  readRegister(address) {
+    return undefined;
+  }
+
+  writeRegister(address, data) {
+
+  }
+
+  /**
+   * Some mappers watch the writes to the PPU's control (0) and mask (1) registers.
+   */
+  ppuRegisterWritten(register, data) {
+
+  }
+
+  /**
+   * @returns {boolean} true if the mapper decides what each nametable is, see readNameTable() and writeNameTable()
+   */
+  handlesNameTables() {
+    return false;
+  }
+
+  readNameTable(address, nameTables) {
+    return 0x00;
+  }
+
+  writeNameTable(address, data, nameTables) {
+
+  }
+
+  /**
+   * Called near the start of lines 0 - 240.
+   *
+   * @param drawing     true if the line is visible and rendering is enabled
+   */
+  detectScanline(drawing) {
+
   }
 
   mirror() {

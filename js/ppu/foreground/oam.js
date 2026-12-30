@@ -214,9 +214,8 @@ export class OAM {
     let spriteZeroHitPossible = false;
     let OAMEntry = 0;
     while (OAMEntry < this.OAM_BYTES && this.spriteCount < 9) {
-      let diff = new Int16Array(1);
-      diff[0] = scanline - this.OAM[OAMEntry];
-      if (diff[0] >= 0 && (diff[0] < spriteSize) && this.spriteCount < this.MAX_SPRITE_COUNT) {
+      const diff = scanline - this.OAM[OAMEntry];
+      if (diff >= 0 && (diff < spriteSize) && this.spriteCount < this.MAX_SPRITE_COUNT) {
         if (this.spriteCount < this.MAX_SPRITE_COUNT) {
           if (OAMEntry === 0) {     // Is sprite zero?
             spriteZeroHitPossible = true;
