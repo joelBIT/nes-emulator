@@ -16,6 +16,7 @@ export class Bus {
   controllerState = new Uint8Array(2);        // Internal cache of controller state
   CONTROLLER_1 = 0;
   CONTROLLER_2 = 1;
+  strobe = false;                             // Bit 0 of the last $4016 write
   writes = [];                                // Contain writes made by the CPU to the APU
   cpuCycle = 0;                               // CPU cycles since reset, the timestamp of those writes
   dma = new DMA();
@@ -146,13 +147,21 @@ export class Bus {
   }
 
   /**
-   * Reads out the MSB of the controller status word. Ones are shifted in, so reads after the eighth return 1. A
+   * Reads out the MSB of the controller status word. Ones are shifted in, so reads after the eighth return 1. While the
+   * strobe is high the controller keeps reloading the word, so every read returns the A button as it is now. A
    * controller only drives the low bits, the top three keep what was on the bus.
    */
   readController(port) {
+    if (this.strobe) {
+      this.latchController(port);
+    }
     const bit = (this.controllerState[port] & 0x80) >> 7;
     this.controllerState[port] = (this.controllerState[port] << 1) | 1;
     return (this.openBus & 0xE0) | bit;
+  }
+
+  latchController(port) {
+    this.controllerState[port] = this.controllers[port].getActiveButton();
   }
 
   /**
@@ -180,8 +189,12 @@ export class Bus {
     } else if (address === 0x4014) {
       this.dma.enableTransfer(data);
     } else if (address === 0x4016) {
-      this.controllerState[this.CONTROLLER_1] = this.controllers[this.CONTROLLER_1].getActiveButton();
-      this.controllerState[this.CONTROLLER_2] = this.controllers[this.CONTROLLER_2].getActiveButton();
+      const strobe = (data & 0x01) !== 0;
+      if (strobe || this.strobe) {      // The buttons held as the strobe goes low are the ones that get read out
+        this.latchController(this.CONTROLLER_1);
+        this.latchController(this.CONTROLLER_2);
+      }
+      this.strobe = strobe;
     } else if (address === 0x4017) {
       this.frameCounter.write(data, this.systemClock.isTimeToReadBus());
       this.writes.push({address: address, data: data});     // The APU in the audio thread follows the same sequence
@@ -227,6 +240,7 @@ export class Bus {
     this.dmcBanks = [];
     this.stallCycles = 0;
     this.openBus = 0;
+    this.strobe = false;
     this.cpuCycle = 0;
     for (let i = 0; i < this.controllers.length; i++) {
       this.controllers[i].reset();
