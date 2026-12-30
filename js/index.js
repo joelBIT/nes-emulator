@@ -326,8 +326,12 @@ let downloadedRom = null;     // The game named by the 'id' query parameter, wai
  * browser does not allow sound before the player has interacted with the page.
  */
 async function getRom() {
-    const url = `https://tnkcekyijuynctkddkwy.supabase.co/storage/v1/object/public/roms//${gameId}.nes?download`;
     try {
+      if (/[\/\\]/.test(gameId)) {      // The id is the name of a file, not a path to one
+        throw new Error('The game id is not valid');
+      }
+      // Encoded, so that characters such as ? and # stay part of the file name
+      const url = `https://tnkcekyijuynctkddkwy.supabase.co/storage/v1/object/public/roms//${encodeURIComponent(gameId)}.nes?download`;
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error(`Could not download the game (HTTP ${response.status})`);
@@ -339,6 +343,9 @@ async function getRom() {
       }
     } catch (error) {
       console.log(error);
+      if (!document.getElementById("nesfile").files.length) {       // Not of interest once the player has picked a file
+        alert(`Could not load the game: ${error.message}`);
+      }
     }
 }
 
