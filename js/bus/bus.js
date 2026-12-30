@@ -1,3 +1,4 @@
+import { Region } from "../region.js";
 import { ppu } from '../ppu/ppu.js';
 import { cpu } from '../cpu/cpu.js';
 import { DMA } from './dma.js';
@@ -45,6 +46,10 @@ export class Bus {
   insertCartridge(cartridge) {
     this.cartridge = cartridge;
     this.ppu.connectCartridge(cartridge);
+    this.ppu.setRegion(cartridge.region);
+    this.systemClock.setRegion(cartridge.region);
+    this.frameCounter.setRegion(cartridge.region);
+    this.apuStatus.setRegion(cartridge.region);
   }
 
   addController(controller) {
@@ -73,13 +78,20 @@ export class Bus {
       cpu.cancelNMI();
     }
 
-    // Some mappers count CPU cycles to time their IRQ. The mapper divides these PPU ticks by 3, also during DMA.
+    // Some mappers count CPU cycles to time their IRQ. The mapper divides these ticks by 3, also during DMA. On NTSC
+    // there is one for each dot. PAL has 3.2 dots to a CPU cycle, so there all three are given along with the CPU.
     const mapper = this.cartridge.getMapper();
-    if (mapper.hasCycleCounter()) {
+    const tickEachDot = this.systemClock.region === Region.NTSC;
+    if (tickEachDot && mapper.hasCycleCounter()) {
       mapper.tickCycleCounter();
     }
 
     if (this.systemClock.isTimeToClockCPU()) {
+      if (!tickEachDot && mapper.hasCycleCounter()) {
+        for (let i = 0; i < 3; i++) {
+          mapper.tickCycleCounter();
+        }
+      }
       this.frameCounter.clock();      // Keeps running while DMA halts the CPU
       this.apuStatus.clock(this.frameCounter.halfFrame);
       if (this.apuStatus.fetched) {

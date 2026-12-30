@@ -23,7 +23,8 @@ export class MaskRegister {
   backgroundStart = Infinity;     // The first dot of a line on which the background is visible
   spriteStart = Infinity;         // The same for the sprites
   colorMask = 0x3F;               // Greyscale keeps only the brightness of a color
-  emphasis = 0;                   // Bits 5-7
+  emphasis = 0;                   // Bits 5-7, in the NTSC order: red, green, blue
+  swapEmphasis = false;           // True on PAL, which has green in bit 5 and red in bit 6
 
   setRegister(data) {
     this.showBackground = (data & 0x08) !== 0;
@@ -33,6 +34,9 @@ export class MaskRegister {
     this.spriteStart = this.showSprites ? ((data & 0x04) !== 0 ? 1 : 9) : Infinity;
     this.colorMask = (data & 0x01) !== 0 ? 0x30 : 0x3F;
     this.emphasis = (data >> 5) & 0x07;
+    if (this.swapEmphasis) {
+      this.emphasis = (this.emphasis & 0x04) | ((this.emphasis & 0x01) << 1) | ((this.emphasis & 0x02) >> 1);
+    }
   }
 
   reset() {

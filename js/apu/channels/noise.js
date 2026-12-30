@@ -26,6 +26,10 @@ export class NoiseChannel {
     this.sequencer.setSequence(1);     // The shift register holds 1 at power-up
   }
 
+  setPeriods(periods) {
+    this.sequencer.reloadTable = periods;
+  }
+
   setVolume(volume) {
     this.envelope.setVolume(volume);
   }

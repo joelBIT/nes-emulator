@@ -1,3 +1,4 @@
+import { Region } from "../region.js";
 import { Mirror } from "../mirror.js";
 import { FormatHeader } from "./header.js";
 import { MapperZero } from "./mappers/mapper0.js";
@@ -107,6 +108,7 @@ export class Cartridge {
 
   mirror = Mirror.HORIZONTAL;
   hasBattery = false;     // True if the program RAM keeps its contents when the console is off
+  region = Region.NTSC;   // The kind of console the game is made for
 
   constructor(cartridge) {
     this.header = new FormatHeader(cartridge.subarray(0, this.HEADER_BYTES));
@@ -133,6 +135,7 @@ export class Cartridge {
 
     this.mirror = this.header.getMirrorMode();
     this.hasBattery = this.header.hasBattery();
+    this.region = this.header.isPAL() ? Region.PAL : Region.NTSC;
 
     index += this.setProgramROM(cartridge, index);
     this.setCharacterROM(cartridge, index);

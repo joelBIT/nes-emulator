@@ -27,6 +27,32 @@ const canvas = document.getElementById("canvas").transferControlToOffscreen();
 worker.postMessage({ canvas: canvas }, [canvas]);
 
 /**
+ * The TV system the player has chosen is remembered. The emulator is told at once, so that it applies to every game.
+ */
+const regionSelect = document.getElementById("region");
+regionSelect.value = localStorage.getItem('region') ?? 'Auto';
+if (regionSelect.selectedIndex < 0) {     // Not one of the choices
+  regionSelect.value = 'Auto';
+}
+let chosenRegion = regionSelect.value;
+worker.postMessage({ event: 'region', value: chosenRegion });
+
+/**
+ * A game finds out which console it is on when it starts, so a change restarts the one that is running, if the player
+ * agrees.
+ */
+regionSelect.addEventListener('change', () => {
+  regionSelect.blur();      // The keys that follow are meant for the game
+  if (gameStarted && !confirm('The game has to restart to change the TV system. Restart it now?')) {
+    regionSelect.value = chosenRegion;
+    return;
+  }
+  chosenRegion = regionSelect.value;
+  localStorage.setItem('region', chosenRegion);
+  worker.postMessage({ event: 'region', value: chosenRegion });
+});
+
+/**
  * The Audio Context and Audio Source are also initialized straight away.
  */
 audioContext = new AudioContext();
@@ -65,6 +91,7 @@ worker.onmessage = function(message) {
   } else if (message.data.writes) {
     apuBacklog.writes.push(...message.data.writes);
     apuBacklog.end = message.data.end;
+    apuBacklog.region = message.data.region;
   } else {
     apuBacklog = {writes: [], end: 0};    // A reset, the writes before it no longer matter
   }
@@ -111,7 +138,9 @@ const keyDownEventLogger = function(event) {
   }
   worker.postMessage({event: 'keydown', value: event.code});
 
-  if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
+  // Before a game is started, the arrow keys can be used to pick the TV system
+  const choosingRegion = event.target === regionSelect && !gameStarted;
+  if ((event.code === 'ArrowDown' || event.code === 'ArrowUp') && !choosingRegion) {
     event.preventDefault();
   }
   keepFromPage(event);

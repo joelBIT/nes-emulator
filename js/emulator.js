@@ -1,3 +1,4 @@
+import { Region } from "./region.js";
 import { Bus } from './bus/bus.js';
 import { ppu } from './ppu/ppu.js';
 import { cpu } from './cpu/cpu.js';
@@ -10,12 +11,14 @@ const controller1 = new Controller();
 const controller2 = new Controller();
 const controllerConfiguration = [];
 let animationFrameID;
+let regionChoice = 'Auto';                // 'Auto' goes by the ROM's header, or a key of Region
+let loadedRom;                            // The last game that could be loaded, kept to restart it
 
-const FRAME_DURATION = 1000 / 60.0988;    // Milliseconds per NTSC frame
+let frameDuration = 1000 / Region.NTSC.frameRate;    // Milliseconds per frame, set for each game
 const TIMING_SLACK = 2;                   // Milliseconds a screen refresh may come early and still get its frame
 let lastTime;
 let owed = 0;                             // Elapsed time that has not been emulated yet
-let refreshInterval = FRAME_DURATION;     // Running average of the milliseconds between screen refreshes
+let refreshInterval = frameDuration;      // Running average of the milliseconds between screen refreshes
 
 const SAVE_INTERVAL = 1000;               // Milliseconds between checks for unsaved progress
 let battery = null;                       // {key, ram} of the running game, if it keeps its progress
@@ -54,18 +57,18 @@ function tick(now) {
   owed += elapsed;
   lastTime = now;
   // A long pause counts as two frames at most, so that it does not pass for a slow screen
-  refreshInterval += (Math.min(elapsed, 2 * FRAME_DURATION) - refreshInterval) * 0.05;
-  const maxFrames = refreshInterval > FRAME_DURATION + TIMING_SLACK ? 2 : 1;
-  for (let frames = 0; frames < maxFrames && owed >= FRAME_DURATION - TIMING_SLACK; frames++) {
+  refreshInterval += (Math.min(elapsed, 2 * frameDuration) - refreshInterval) * 0.05;
+  const maxFrames = refreshInterval > frameDuration + TIMING_SLACK ? 2 : 1;
+  for (let frames = 0; frames < maxFrames && owed >= frameDuration - TIMING_SLACK; frames++) {
     try {
       runFrame();
     } catch (error) {
       stopGame(error);
       return;           // No further frames are requested
     }
-    owed -= FRAME_DURATION;
+    owed -= frameDuration;
   }
-  owed = Math.min(owed, FRAME_DURATION);    // Forget older debt instead of fast-forwarding
+  owed = Math.min(owed, frameDuration);    // Forget older debt instead of fast-forwarding
   animationFrameID = requestAnimationFrame(tick);
 }
 
@@ -78,7 +81,8 @@ function runFrame() {
     }
   } while (!ppu.isFrameCompleted());
   ppu.frameComplete = false;
-  postMessage({writes, end: bus.cpuCycle});     // To the APU via the main thread, also when there are no writes
+  // To the APU via the main thread, also when there are no writes
+  postMessage({writes, end: bus.cpuCycle, region: bus.cartridge.region.name});
 }
 
 /**
@@ -102,6 +106,10 @@ async function loadGame(rom) {
     postMessage({event: 'error', message: `Could not load the game: ${e.message ?? e}`});
     return;
   }
+  if (regionChoice !== 'Auto') {
+    cartridge.region = Region[regionChoice];
+  }
+  loadedRom = rom;
   const load = ++loadCount;
   cancelAnimationFrame(animationFrameID);
   await saveProgress();                 // The game that was running
@@ -138,9 +146,10 @@ async function loadGame(rom) {
     bus.addController(controller2);
   }
   bus.reset();
+  frameDuration = 1000 / cartridge.region.frameRate;
   lastTime = undefined;       // Start timing afresh for the new game
   owed = 0;
-  refreshInterval = FRAME_DURATION;
+  refreshInterval = frameDuration;
   animationFrameID = requestAnimationFrame(tick);
 }
 
@@ -160,6 +169,14 @@ self.onmessage = function(message) {
       break;
     case 'readFile':
       loadGame(new Uint8Array(message.data.data));
+      break;
+    case 'region':
+      if (message.data.value !== regionChoice) {
+        regionChoice = message.data.value;
+        if (loadedRom) {
+          loadGame(loadedRom);
+        }
+      }
       break;
     case 'save':
       saveProgress();

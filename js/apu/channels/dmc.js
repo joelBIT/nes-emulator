@@ -18,7 +18,7 @@
  *
  */
 export class DeltaModulationChannel {
-  rateTable = [428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54];      // NTSC, contains CPU cycles
+  rateTable = [428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54];      // CPU cycles, NTSC unless setRates() is called
   irqEnabled = false;
   interrupt = false;
   enabled = false;
@@ -39,6 +39,10 @@ export class DeltaModulationChannel {
   // Output unit
   shiftRegister = new Uint8Array(1);
   bitsRemaining = 0;
+
+  setRates(rates) {
+    this.rateTable = rates;
+  }
 
   setIrqEnabled(enabled) {
     this.irqEnabled = enabled;

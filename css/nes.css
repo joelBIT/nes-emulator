@@ -51,6 +51,14 @@ body {
         align-self: center;
     }
 
+    .region {
+        align-self: center;
+
+        & select {
+            margin-left: 0.5rem;
+        }
+    }
+
     dialog {
         opacity: 0;
 

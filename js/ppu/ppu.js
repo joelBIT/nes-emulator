@@ -1,3 +1,4 @@
+import { Region } from "../region.js";
 import { MemoryArea } from "./memory.js";
 import { MaskRegister } from "./registers/mask.js";
 import { ControlRegister } from './registers/control.js';
@@ -22,8 +23,6 @@ class PPU {
   END_OF_VISIBLE_SCANLINE = 256;
   VERTICAL_BLANK_LINE_START = 241;
   POST_RENDER_IDLE_LINE = 240;
-  PRE_RENDER_LINE = 261;
-  LAST_VBLANK_LINE = 260;
   VISIBLE_FRAME_START = 0;
   PRE_VISIBLE_FRAME_LINE = -1;
   RESET_X_POSITION = 257;
@@ -38,6 +37,7 @@ class PPU {
   maskRegister = new MaskRegister();
   controlRegister = new ControlRegister();
 
+  region = Region.NTSC;
   oddFrame = false;
   skipDot = false;           // Decided at the end of the pre-render line, before the dot is actually skipped
   nmi = false;
@@ -79,6 +79,11 @@ class PPU {
     this.watchesA12 = this.mapper.watchesA12();
     this.watchesTiles = this.mapper.watchesTiles();
     this.nameTablePatterns = this.mapper.usesNameTablesForPatterns();
+  }
+
+  setRegion(region) {
+    this.region = region;
+    this.maskRegister.swapEmphasis = region.swapEmphasis;
   }
 
   isNMI() {
@@ -163,7 +168,7 @@ class PPU {
     const scanline = this.scanline;
 
     // Like vblank below, the sprite overflow flag changes one dot ahead of the console, to line up with the CPU
-    if (scanline === this.LAST_VBLANK_LINE && this.cycle === this.END_OF_SCANLINE) {
+    if (scanline === this.region.lastScanline && this.cycle === this.END_OF_SCANLINE) {
       this.statusRegister.clearSpriteOverflow();
     }
 
@@ -197,7 +202,7 @@ class PPU {
       this.cycle = cycle + 1;
     } else {
       this.endOfScanline();
-      if (this.scanline >= this.PRE_RENDER_LINE) {
+      if (this.scanline > this.region.lastScanline) {
         this.endOfFrame();
       }
     }
@@ -294,7 +299,7 @@ class PPU {
         this.transferAddressY();
       }
       if (cycle === 337) {
-        this.skipDot = this.oddFrame && rendering;
+        this.skipDot = this.region.oddFrameSkip && this.oddFrame && rendering;
       }
     }
 

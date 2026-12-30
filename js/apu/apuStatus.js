@@ -1,3 +1,4 @@
+import { Region } from "../region.js";
 import { LengthCounter } from "./counter.js";
 
 /**
@@ -5,10 +6,16 @@ import { LengthCounter } from "./counter.js";
  * parts of the APU that the CPU can observe through $4015 (and the DMC's IRQ), timed next to the CPU.
  */
 export class ApuStatus {
-  rateTable = [428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54];      // NTSC, in CPU cycles
+
+  rateTable;      // DMC periods in CPU cycles
 
   constructor() {
+    this.setRegion(Region.NTSC);
     this.reset();
+  }
+
+  setRegion(region) {
+    this.rateTable = region.dmcRates;
   }
 
   /**

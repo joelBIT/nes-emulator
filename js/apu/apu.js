@@ -1,3 +1,4 @@
+import { Region } from "../region.js";
 import { SquareChannel } from "./channels/square.js";
 import { TriangleChannel } from "./channels/triangle.js";
 import { NoiseChannel } from "./channels/noise.js";
@@ -18,6 +19,7 @@ export class APU {
   frameClockCounter = new Uint32Array(1);   // Used to maintain the musical timing of the APU
   clockCounter = new Uint32Array(1);
   fiveStep = false;                         // Sequence selected by bit 7 of $4017
+  region = Region.NTSC;
 
   // The square channels' levels since the last output sample, see mixedOutputSample()
   square1Sum = 0;
@@ -49,6 +51,12 @@ export class APU {
   namco163 = new Namco163Audio();
   vrc6 = new Vrc6Audio();
   vrc7 = new Vrc7Audio();
+
+  setRegion(region) {
+    this.region = region;
+    this.noiseChannel.setPeriods(region.noisePeriods);
+    this.deltaModulationChannel.setRates(region.dmcRates);
+  }
 
   /**
    * All output samples from the channels get mixed together. As in the NES, the mixing is not linear: the two square
@@ -107,12 +115,13 @@ export class APU {
 
       this.frameClockCounter[0]++;
       const step = this.frameClockCounter[0];
-      const lastStep = this.fiveStep ? 18641 : 14915;
+      const {first, second, third, fourStep, fiveStep} = this.region.apuSteps;
+      const lastStep = this.fiveStep ? fiveStep : fourStep;
 
-      if (step === 3729 || step === 7457 || step === 11186 || step === lastStep) {
+      if (step === first || step === second || step === third || step === lastStep) {
         this.clockQuarterFrame();
       }
-      if (step === 7457 || step === lastStep) {
+      if (step === second || step === lastStep) {
         this.clockHalfFrame();
       }
       if (step >= lastStep) {

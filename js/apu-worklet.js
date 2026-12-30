@@ -1,4 +1,5 @@
 import { APU } from './apu/apu.js';
+import { Region } from './region.js';
 
 /**
  * First-order high-pass filter. Removes the constant part of the signal, such as the level the DMC is left holding.
@@ -46,7 +47,8 @@ export class NesApuProcessor extends AudioWorkletProcessor {
   queue = [];             // Writes waiting for their moment
   offset = null;          // Added to a write's CPU cycle to get the cycle on this thread's clock when it is due
   clocks = 0;             // NES clocks run on this thread, three per CPU cycle
-  DELAY = 71591;          // CPU cycles (40 ms) from the arrival of a frame until its end is heard
+  DELAY_SECONDS = 0.04;   // From the arrival of a frame until its end is heard
+  delay;                  // The same in CPU cycles
   apu = new APU();
   SOUND_VOLUME = 1.5;     // increase sound volume by a factor of 1.5
   filters = [new HighPassFilter(90), new HighPassFilter(440), new LowPassFilter(14000)];    // As in the NES
@@ -58,10 +60,11 @@ export class NesApuProcessor extends AudioWorkletProcessor {
    */
   audioTime = 0.0;                              // Accumulates elapsed audio time in between system samples
   audioTimePerSystemSample = 1.0 / sampleRate;  // Time between samples. sampleRate is the audio context's rate, often 48000
-  audioTimePerNesClock = 1.0 / 5369318.0;       // The real-time duration that elapses during a real-time NES clock. This will be a constant describing how much artificial real-time passes per NES clock.
+  audioTimePerNesClock;                         // The real-time duration of a NES clock, a third of a CPU cycle
 
   constructor() {
     super();
+    this.setRegion(Region.NTSC);
     this.port.onmessage = (e) => {
       if (e.data.writes) {
         this.schedule(e.data);
@@ -71,18 +74,27 @@ export class NesApuProcessor extends AudioWorkletProcessor {
     }
   }
 
+  setRegion(region) {
+    this.apu.setRegion(region);
+    this.delay = Math.round(this.DELAY_SECONDS * region.cpuRate);
+    this.audioTimePerNesClock = 1.0 / (3 * region.cpuRate);
+  }
+
   /**
    * A frame's writes arrive all at once, so they are queued and applied with the spacing the CPU made them with. The
    * emulator and the sound card do not run at exactly the same rate, so the offset between their clocks is adjusted a
    * little every frame. After a longer break, such as a hidden tab, it is set anew.
    */
-  schedule({writes, end}) {
+  schedule({writes, end, region}) {
+    if (region !== this.apu.region.name) {
+      this.setRegion(Region[region]);
+    }
     const now = this.clocks / 3;
     const lead = end + this.offset - now;
-    if (this.offset === null || lead < 0 || lead > 2 * this.DELAY) {
-      this.offset = now + this.DELAY - end;
+    if (this.offset === null || lead < 0 || lead > 2 * this.delay) {
+      this.offset = now + this.delay - end;
     } else {
-      this.offset += (this.DELAY - lead) * 0.005;
+      this.offset += (this.delay - lead) * 0.005;
     }
     for (const write of writes) {
       write.due = (write.cycle + this.offset) * 3;      // Fixed now, so that the spacing within a frame is kept

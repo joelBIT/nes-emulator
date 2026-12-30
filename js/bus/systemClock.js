@@ -1,19 +1,26 @@
+import { Region } from "../region.js";
+
 /**
  * Keeps track of where the console is in its clock cycle. The system clock is incremented each time a bus clock() has
- * finished executing.
+ * finished executing, which is one PPU dot.
  */
 export class SystemClock {
-  // Counts 0 - 5, after which the pattern repeats: the CPU runs every 3rd clock, and reads or writes on every 2nd. A
-  // counter left to overflow would break the pattern, as 2^32 is not divisible by 3.
-  systemClockCounter = 0;
+  region = Region.NTSC;
+  phase = 0;            // Master clocks into the current CPU cycle
+  evenCycle = true;     // Whether the current, or next, CPU cycle is an even one
+
+  setRegion(region) {
+    this.region = region;
+    this.reset();
+  }
 
   /**
-   * The CPU runs 3 times slower than the PPU, so we only call the CPU clock() every 3rd time the PPU clock() is invoked.
+   * The CPU is slower than the PPU: it is clocked on every 3rd dot on NTSC, and 5 times in 16 dots on PAL.
    *
    * @returns {boolean} true if the CPU should be clocked, false otherwise
    */
   isTimeToClockCPU() {
-    return this.systemClockCounter % 3 === 0;
+    return this.phase < this.region.ppuDivider;
   }
 
   /**
@@ -22,7 +29,7 @@ export class SystemClock {
    * @returns {boolean} true if the bus should be read (even clock cycle), false otherwise
    */
   isTimeToReadBus() {
-    return this.systemClockCounter % 2 === 0;
+    return this.evenCycle;
   }
 
   /**
@@ -32,14 +39,18 @@ export class SystemClock {
    * @returns {boolean} true if next clock cycle will be even, false otherwise
    */
   isTimeToAllowDMA() {
-    return this.systemClockCounter % 2 === 1;
+    return !this.evenCycle;
   }
 
   increment() {
-    this.systemClockCounter = (this.systemClockCounter + 1) % 6;
+    if (this.isTimeToClockCPU()) {
+      this.evenCycle = !this.evenCycle;
+    }
+    this.phase = (this.phase + this.region.ppuDivider) % this.region.cpuDivider;
   }
 
   reset() {
-    this.systemClockCounter = 0;
+    this.phase = 0;
+    this.evenCycle = true;
   }
 }

@@ -17,6 +17,13 @@
         <p class="no-sound hidden" role="status">No sound: the browser only allows it over HTTPS or from localhost.</p>
         <canvas id="canvas" width="256" height="240"></canvas>
         <input id="nesfile" type="file" accept=".nes">
+        <label class="region">TV system
+            <select id="region" title="Auto goes by the ROM's header, which in many older PAL games does not say">
+                <option value="Auto">Auto</option>
+                <option value="NTSC">NTSC (60 Hz)</option>
+                <option value="PAL">PAL (50 Hz)</option>
+            </select>
+        </label>
 
         <dialog id="dialog" class="hidden">
             <section class="player1-controller">

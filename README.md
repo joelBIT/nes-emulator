@@ -35,7 +35,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
 <br><br>
 
 <b>🖥️ PPU</b>
-- Implemented as NTSC
+- NTSC and PAL timing, chosen by the header of the ROM or with the "TV system" selector on the page (most older PAL dumps do not say in the header)
 - NTSC NES PPU tests passes
   - palette_ram.nes :heavy_check_mark:
   - sprite_ram.nes :heavy_check_mark:
