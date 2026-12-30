@@ -51,10 +51,14 @@ export class Cartridge {
     }
 
     // More data than the header announces is let through, some dumps have extra bytes at the end
-    const size = index + this.header.getProgramChunks() * this.SIXTEEN_KILOBYTES
-      + this.header.getCharacterChunks() * this.EIGHT_KILOBYTES;
-    if (this.header.getProgramChunks() === 0 || cartridge.length < size) {
+    const programSize = this.header.getProgramSize();
+    const characterSize = this.header.getCharacterSize();
+    if (programSize === 0 || cartridge.length < index + programSize + characterSize) {
       throw 'The ROM file is incomplete or damaged';
+    }
+    // The mappers switch whole banks, which the exponent form of a NES 2.0 size does not have to add up to
+    if (programSize % this.SIXTEEN_KILOBYTES !== 0 || characterSize % this.EIGHT_KILOBYTES !== 0) {
+      throw 'The ROM size is not supported';
     }
 
     this.mirror = this.header.getMirrorMode();
@@ -178,16 +182,16 @@ export class Cartridge {
   }
 
   setProgramROM(cartridge, index) {
-    this.programBanks = this.header.getProgramChunks();
-    const programMemoryLength = this.programBanks * this.SIXTEEN_KILOBYTES;
+    const programMemoryLength = this.header.getProgramSize();
+    this.programBanks = programMemoryLength / this.SIXTEEN_KILOBYTES;
     this.programROM = new ProgramROM(cartridge.subarray(index, index + programMemoryLength));
     return programMemoryLength;
   }
 
   setCharacterROM(cartridge, index) {
-    this.characterBanks = this.header.getCharacterChunks();
+    const characterMemoryLength = this.header.getCharacterSize();
+    this.characterBanks = characterMemoryLength / this.EIGHT_KILOBYTES;
     if (this.characterBanks !== 0) {
-      const characterMemoryLength = this.characterBanks * this.EIGHT_KILOBYTES;
       this.characterROM = new CharacterROM(cartridge.subarray(index, index + characterMemoryLength));
     } else {
       this.characterROM = new CharacterROM();
