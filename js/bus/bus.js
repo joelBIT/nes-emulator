@@ -53,7 +53,9 @@ export class Bus {
   }
 
   clock() {
-    this.writes = [];
+    if (this.writes.length > 0) {      // A new array only when the last one was used, this runs for every dot
+      this.writes = [];
+    }
     
     ppu.clock();
 
