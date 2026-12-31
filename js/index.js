@@ -308,6 +308,9 @@ window.addEventListener('gamepaddisconnected', readGamepads);      // Releases w
 // A key let go while the window is out of focus sends no keyup, so every button is released when focus is lost
 window.addEventListener("blur", () => worker.postMessage({ event: 'releaseAll' }));
 
+// That released the gamepads' buttons too. Unlike a key, one still held on return can be read, so all are sent again
+window.addEventListener("focus", () => sentPadButtons = [null, null]);
+
 let resumeAudioWhenShown = false;     // True if there was sound to bring back when the page was hidden
 
 /**
@@ -395,18 +398,19 @@ function sendControllerConfiguration() {
 }
 
 /**
+ * Puts the keys that are in effect in the dialog's fields: the saved ones, or else the default ones.
+ */
+function showKeyBindings() {
+  for (const key of keys) {
+    key.value = readSetting(key.id) || key.defaultValue;
+  }
+}
+
+/**
  * Retrieve controller configuration from local storage. Use default values for buttons if configuration is not found.
  */
 showButton.addEventListener("click", () => {
-  for (const key of keys) {
-    const button = readSetting(key.id);
-    if (button) {
-      key.value = button;
-    } else {
-      key.value = key.defaultValue;
-    }
-  }
-
+  showKeyBindings();
   chosenPadBindings = structuredClone(padBindings);     // Changes take effect when saved
   showPadBindings();
   worker.postMessage({ event: 'releaseAll' });    // A button held down now is not held in the dialog
@@ -414,18 +418,11 @@ showButton.addEventListener("click", () => {
   dialog.classList.remove('hidden');
 });
 
-/**
- * Set all buttons to default values if the modal is closed (i.e., closing without saving changes).
- */
-closeButton.addEventListener("click", () => {
-  dialog.close();
-  for (const key of keys) {
-    key.value = key.defaultValue;
-  }
-});
+closeButton.addEventListener("click", () => dialog.close());
 
 // Sent however the dialog was closed, also with the Escape key
 dialog.addEventListener('close', () => {
+  showKeyBindings();      // Drops changes that were not saved
   for (const field of [...keys, ...padFields]) {
     field.classList.remove('missing');
   }
