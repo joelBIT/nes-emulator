@@ -232,6 +232,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 155: MMC1A
       - Mapper 158: Tengen 800037
       - Mapper 159: Bandai LZ93D50 with a 128 byte EEPROM
+      - Mapper 172: JV001
       - Mapper 180: UxROM with the first bank fixed
       - Mapper 184: Sunsoft-1
       - Mapper 185: CNROM with copy protection
