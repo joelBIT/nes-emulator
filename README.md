@@ -245,6 +245,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 226: 76-in-1 and 42-in-1 multicarts
       - Mapper 228: Active Enterprises
       - Mapper 232: Camerica and Codemasters Quattro
+      - Mapper 246: G0151-1
       - Mapper 552: Taito X1-017, correct program bank order
 
 <br><br>
