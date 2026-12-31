@@ -153,10 +153,12 @@ document.addEventListener("DOMContentLoaded", async (event) => {
 
 /**
  * While a game is played, its keys must not also act on the page, where Space and Enter click whatever has focus. The
- * controller dialog keeps its keyboard handling, and so do browser shortcuts such as Ctrl+R.
+ * controller dialog keeps its keyboard handling, and so do browser shortcuts such as Ctrl+R and Alt+Left. An Alt key that
+ * is bound to a button does not make a shortcut of the keys pressed with it.
  */
 function keepFromPage(event) {
-  if (gameStarted && !dialog.open && gameKeys.has(event.code) && !event.ctrlKey && !event.metaKey) {
+  const altShortcut = event.altKey && !gameKeys.has('AltLeft') && !gameKeys.has('AltRight');
+  if (gameStarted && !dialog.open && gameKeys.has(event.code) && !event.ctrlKey && !event.metaKey && !altShortcut) {
     event.preventDefault();
   }
 }
@@ -176,12 +178,6 @@ const keyDownEventLogger = function(event) {
     return;
   }
   worker.postMessage({event: 'keydown', value: event.code});
-
-  // Before a game is started, the arrow keys can be used to pick the TV system
-  const choosingRegion = event.target === regionSelect && !gameStarted;
-  if ((event.code === 'ArrowDown' || event.code === 'ArrowUp') && !choosingRegion) {
-    event.preventDefault();
-  }
   keepFromPage(event);
 };
 
