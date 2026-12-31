@@ -27,10 +27,38 @@ const canvas = document.getElementById("canvas").transferControlToOffscreen();
 worker.postMessage({ canvas: canvas }, [canvas]);
 
 /**
+ * The player's settings are kept in local storage. A browser can refuse access to it, for example when site data is
+ * blocked, and then they last only until the page is closed.
+ */
+const unstoredSettings = new Map();     // Those that could not be stored
+
+function readSetting(name) {
+  if (unstoredSettings.has(name)) {
+    return unstoredSettings.get(name);
+  }
+  try {
+    return localStorage.getItem(name);
+  } catch (error) {
+    console.warn('Could not read a setting', error);
+    return null;
+  }
+}
+
+function writeSetting(name, value) {
+  try {
+    localStorage.setItem(name, value);
+    unstoredSettings.delete(name);
+  } catch (error) {
+    console.warn('Could not store a setting', error);
+    unstoredSettings.set(name, value);
+  }
+}
+
+/**
  * The TV system the player has chosen is remembered. The emulator is told at once, so that it applies to every game.
  */
 const regionSelect = document.getElementById("region");
-regionSelect.value = localStorage.getItem('region') ?? 'Auto';
+regionSelect.value = readSetting('region') ?? 'Auto';
 if (regionSelect.selectedIndex < 0) {     // Not one of the choices
   regionSelect.value = 'Auto';
 }
@@ -48,7 +76,7 @@ regionSelect.addEventListener('change', () => {
     return;
   }
   chosenRegion = regionSelect.value;
-  localStorage.setItem('region', chosenRegion);
+  writeSetting('region', chosenRegion);
   worker.postMessage({ event: 'region', value: chosenRegion });
 });
 
@@ -188,7 +216,7 @@ let pollingGamepads = false;
 function loadPadBindings(player) {
   let saved;
   try {
-    saved = JSON.parse(localStorage.getItem(`gamepad${player + 1}`));
+    saved = JSON.parse(readSetting(`gamepad${player + 1}`));
   } catch (error) {
     console.log(error);
   }
@@ -355,11 +383,7 @@ function setControllerConfiguration() {
   const controllerConfiguration = [];
 
   for (const key of keys) {
-    if (localStorage.getItem(key.id)) {
-      controllerConfiguration.push( { button: key.id, value: localStorage.getItem(key.id) } );
-    } else {
-      controllerConfiguration.push( { button: key.id, value: key.value } );
-    }
+    controllerConfiguration.push( { button: key.id, value: readSetting(key.id) || key.value } );
   }
 
   return controllerConfiguration;
@@ -379,7 +403,7 @@ function sendControllerConfiguration() {
  */
 showButton.addEventListener("click", () => {
   for (const key of keys) {
-    const button = localStorage.getItem(key.id);
+    const button = readSetting(key.id);
     if (button) {
       key.value = button;
     } else {
@@ -442,15 +466,15 @@ saveButton.addEventListener("click", (event) => {
 
   for (const key of keys) {
     if (key.value) {
-      localStorage.setItem(key.id, key.value);
+      writeSetting(key.id, key.value);
     } else {
-      localStorage.setItem(key.id, key.defaultValue);
+      writeSetting(key.id, key.defaultValue);
     }
   }
 
   chosenPadBindings.forEach((bindings, player) => {
     padBindings[player] = bindings;
-    localStorage.setItem(`gamepad${player + 1}`, JSON.stringify(bindings));
+    writeSetting(`gamepad${player + 1}`, JSON.stringify(bindings));
   });
 
   sendControllerConfiguration();
