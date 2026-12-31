@@ -12,11 +12,8 @@ import { I2cEeprom } from "../memory/i2cEeprom.js";
  * SD Gundam Gaiden - Knight Gundam Monogatari
  */
 export class MapperOneHundredFiftyNine extends MapperSixteen {
-  id = 159;
-
   constructor(programBanks, characterBanks, programRAM) {
     super(programBanks, characterBanks, 5);
     this.eeprom = new I2cEeprom(programRAM, true);
   }
-
 }

@@ -16,15 +16,10 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperTwoHundredTwentySix extends Mapper {
-  id = 226;
   registers = new Uint8Array(2);
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

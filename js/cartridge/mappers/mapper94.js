@@ -12,14 +12,8 @@ import { BankedMapper } from "./bankedMapper.js";
  * Senjou no Ookami (Commando in Japan)
  */
 export class MapperNinetyFour extends BankedMapper {
-  id = 94;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapWriteByCPU(address, data) {

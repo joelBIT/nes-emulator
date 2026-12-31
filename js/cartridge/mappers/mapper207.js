@@ -11,7 +11,6 @@ import { MapperEighty } from "./mapper80.js";
  *
  */
 export class MapperTwoHundredSeven extends MapperEighty {
-  id = 207;
   nameTablePage = new Uint8Array(2);
 
   constructor(programBanks, characterBanks) {

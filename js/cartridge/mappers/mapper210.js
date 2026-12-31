@@ -23,7 +23,6 @@ const MIRRORING = [Mirror.SINGLE_SCREEN_LOW, Mirror.VERTICAL, Mirror.SINGLE_SCRE
  *
  */
 export class MapperTwoHundredTen extends Mapper {
-  id = 210;
   isNamco175;
   ramSize;
   ramEnabled = false;
@@ -35,10 +34,6 @@ export class MapperTwoHundredTen extends Mapper {
     super(programBanks, characterBanks);
     this.isNamco175 = isNamco175;
     this.ramSize = ramSize;
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

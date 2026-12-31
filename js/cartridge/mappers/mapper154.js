@@ -9,7 +9,6 @@ import { Mirror } from "../../mirror.js";
  * Devil Man
  */
 export class MapperOneHundredFiftyFour extends MapperEightyEight {
-  id = 154;
   mirrorMode = Mirror.SINGLE_SCREEN_LOW;
 
   constructor(programBanks, characterBanks) {

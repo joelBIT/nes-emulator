@@ -12,8 +12,6 @@ import { MapperEightyTwo } from "./mapper82.js";
  *
  */
 export class MapperFiveHundredFiftyTwo extends MapperEightyTwo {
-  id = 552;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }

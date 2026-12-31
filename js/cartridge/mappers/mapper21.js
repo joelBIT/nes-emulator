@@ -22,7 +22,6 @@ import { VrcIrq } from "./vrcIrq.js";
  * Ganbare Goemon Gaiden 2
  */
 export class MapperTwentyOne extends BankedMapper {
-  id = 21;
   select0;                // The address lines that are the chip's A0, and A1
   select1;
   isVRC2;
@@ -42,10 +41,6 @@ export class MapperTwentyOne extends BankedMapper {
     // VRC4a: A1 and A2, VRC4c: A6 and A7
     this.select0 = submapper === 1 ? 0x02 : (submapper === 2 ? 0x40 : 0x42);
     this.select1 = submapper === 1 ? 0x04 : (submapper === 2 ? 0x80 : 0x84);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

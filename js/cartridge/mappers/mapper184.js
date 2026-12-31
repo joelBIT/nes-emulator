@@ -14,14 +14,8 @@ import { BankedMapper } from "./bankedMapper.js";
  * The Wing of Madoola
  */
 export class MapperOneHundredEightyFour extends BankedMapper {
-  id = 184;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

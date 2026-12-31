@@ -26,10 +26,6 @@ export class Foreground {
     this.shifter.setPatternHigh(index, data);
   }
 
-  shift(index) {
-    this.shifter.shift(index);
-  }
-
   getSpriteAddressLow() {
     return this.spriteAddressLow[0];
   }
@@ -64,10 +60,6 @@ export class Foreground {
 
   setSpriteZeroHitPossible(value) {
     this.spriteZeroHitPossible = value;
-  }
-
-  isSpriteZeroHitPossible() {
-    return this.spriteZeroHitPossible;
   }
 
   /**
@@ -144,10 +136,6 @@ export class Foreground {
 
   isFlippedHorizontally(sprite) {
     return this.OAM.isFlippedHorizontally(sprite);
-  }
-
-  getCoordinateX(sprite) {
-    return this.OAM.getCoordinateX(sprite);
   }
 
   /**

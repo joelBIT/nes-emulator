@@ -21,7 +21,6 @@ import { MapperEighty } from "./mapper80.js";
  *
  */
 export class MapperEightyTwo extends MapperEighty {
-  id = 82;
   RAM_KEYS = [0xCA, 0x69, 0x84];      // For $6000-$67FF, $6800-$6FFF and $7000-$73FF
   openRAM = [false, false, false];
   swappedHalves = false;

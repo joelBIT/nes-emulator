@@ -16,15 +16,10 @@ import { Mirror } from "../../mirror.js";
  * Metal Gear
  */
 export class MapperTwo extends Mapper {
-  id = 2;
   programBank = new Uint8Array(2);
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

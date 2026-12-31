@@ -11,8 +11,6 @@ import { MapperTwentyOne } from "./mapper21.js";
  * Tiny Toon Adventures (Japan)
  */
 export class MapperTwentyThree extends MapperTwentyOne {
-  id = 23;
-
   constructor(programBanks, characterBanks, submapper = 0) {
     super(programBanks, characterBanks, submapper);
     this.isVRC2 = submapper === 3;
@@ -20,5 +18,4 @@ export class MapperTwentyThree extends MapperTwentyOne {
     this.select0 = submapper === 2 ? 0x04 : (submapper !== 0 ? 0x01 : 0x05);
     this.select1 = submapper === 2 ? 0x08 : (submapper !== 0 ? 0x02 : 0x0A);
   }
-
 }

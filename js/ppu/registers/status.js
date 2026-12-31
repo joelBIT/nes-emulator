@@ -46,10 +46,6 @@ export class StatusRegister {
     this.status = (this.status | ((1 << 6))) & 0xFF;
   }
 
-  clearSpriteZeroHit() {
-    this.status = (this.status & (~(1 << 6))) & 0xFF;
-  }
-
   setVerticalBlank() {
     this.status = (this.status | ((1 << 7))) & 0xFF;
   }

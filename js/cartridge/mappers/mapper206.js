@@ -21,7 +21,6 @@ import { Mapper } from "./mapper.js";
  *
  */
 export class MapperTwoHundredSix extends Mapper {
-  id = 206;
   fixedProgram;
   targetBankRegister = 0;
   bankRegister = new Uint8Array(8);
@@ -29,10 +28,6 @@ export class MapperTwoHundredSix extends Mapper {
   constructor(programBanks, characterBanks, submapper = 0) {
     super(programBanks, characterBanks);
     this.fixedProgram = submapper === 1;
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

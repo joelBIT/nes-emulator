@@ -20,7 +20,6 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperTwoHundredTwentyEight extends Mapper {
-  id = 228;
   THREE_CHIPS = 96;           // 16 KB banks in a ROM with all of Action 52's chips
   BANKS_PER_CHIP = 32;
   mirrorMode = Mirror.VERTICAL;
@@ -31,10 +30,6 @@ export class MapperTwoHundredTwentyEight extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

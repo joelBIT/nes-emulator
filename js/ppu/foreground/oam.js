@@ -160,10 +160,6 @@ export class OAM {
     this.OAM[index] = (index & 0x03) === this.ATTRIBUTES_BYTE ? data & 0xE3 : data;
   }
 
-  decrementCoordinateX(index) {
-    this.secondaryOAM[index + this.X_BYTE]--;
-  }
-
   fillSecondaryOAM(value) {
     this.secondaryOAM.fill(value);
   }
@@ -186,10 +182,6 @@ export class OAM {
 
   clearSpriteCount() {
     this.spriteCount = 0;
-  }
-
-  getCoordinateX(index) {
-    return this.secondaryOAM[index + this.X_BYTE];
   }
 
   getTileID(index) {
@@ -285,26 +277,6 @@ export class OAM {
     }
 
     return spriteZeroHitPossible;
-  }
-
-  /**
-   * Retrieve palette information (bit 0 and bit 1 of the attributes byte represent the sprite's palette).
-   *
-   * @param index   the index of the desired sprite
-   * @returns {number}  the palette (4 to 7) of the sprite
-   */
-  getSpritePalette(index) {
-    return (this.secondaryOAM[index + this.ATTRIBUTES_BYTE] & 0x03) + 0x04;
-  }
-
-  /**
-   * Retrieve the Sprite's priority (bit 5 of the attributes byte).
-   *
-   * @param index   the index of the desired sprite
-   * @returns {number}  1 if sprite is in front of the background; 0 if sprite is behind the background
-   */
-  getSpritePriority(index) {
-    return (this.secondaryOAM[index + this.ATTRIBUTES_BYTE] & 0x20) === 0 ? 1 : 0;
   }
 
   reset() {

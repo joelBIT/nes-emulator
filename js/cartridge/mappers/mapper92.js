@@ -10,8 +10,6 @@ import { MapperSeventyTwo } from "./mapper72.js";
  * Moero!! Pro Yakyuu '88 - Ketteiban
  */
 export class MapperNinetyTwo extends MapperSeventyTwo {
-  id = 92;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }

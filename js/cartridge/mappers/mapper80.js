@@ -20,7 +20,6 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperEighty extends Mapper {
-  id = 80;
   RAM_KEY = 0xA3;       // Written to $7EF8 to open the RAM
   mirrorMode = Mirror.HARDWARE;
   ramEnabled = false;
@@ -29,10 +28,6 @@ export class MapperEighty extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

@@ -14,17 +14,12 @@ import { MIRROR_MODES } from "./bankedMapper.js";
  * Mito Koumon II - Sekai Manyuu Ki
  */
 export class MapperSixtySeven extends BankedMapper {
-  id = 67;
   irqEnabled = false;
   irqCounter = 0;
   lowByteNext = false;
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

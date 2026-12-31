@@ -14,15 +14,10 @@ import { BankedMapper } from "./bankedMapper.js";
  * Napoleon Senki
  */
 export class MapperSeventySeven extends BankedMapper {
-  id = 77;
   nameTableRam = new Uint8Array(0x800);
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

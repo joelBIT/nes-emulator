@@ -37,10 +37,6 @@ export class LengthCounter {
     return this.counter[0];
   }
 
-  decrementCounter() {
-    this.counter[0]--;
-  }
-
   setHalt(halt) {
     this.halted = halt;
   }

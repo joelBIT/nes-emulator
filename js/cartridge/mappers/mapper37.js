@@ -18,7 +18,6 @@ import { MapperFortySeven } from "./mapper47.js";
  *
  */
 export class MapperThirtySeven extends MapperFortySeven {
-  id = 37;
   BLOCK_BITS = 0x07;
 
   constructor(programBanks, characterBanks) {

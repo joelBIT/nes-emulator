@@ -24,8 +24,6 @@ const EXTENDED_ATTRIBUTES = 1;    // $5104 mode in which each background tile ha
  *
  */
 export class MapperFive extends Mapper {
-  id = 5;
-
   programMode = 3;
   programRegister = new Uint8Array(5);      // $5113 - $5117
   ramProtect = new Uint8Array(2);           // $5102 and $5103
@@ -70,10 +68,6 @@ export class MapperFive extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

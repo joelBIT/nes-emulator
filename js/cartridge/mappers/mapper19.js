@@ -24,7 +24,6 @@ const CHIP_RAM = 0x2000;      // Where the chip's 128 bytes are kept, above the 
  *
  */
 export class MapperNineteen extends Mapper {
-  id = 19;
   characterROM;
   memory;                                   // PRG RAM followed by the chip's RAM
   submapper;
@@ -50,10 +49,6 @@ export class MapperNineteen extends Mapper {
     this.characterROM = characterROM;
     this.memory = memory;
     this.submapper = submapper;
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

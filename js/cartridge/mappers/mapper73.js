@@ -15,7 +15,6 @@ import { BankedMapper } from "./bankedMapper.js";
  * Salamander
  */
 export class MapperSeventyThree extends BankedMapper {
-  id = 73;
   irqEnabled = false;
   enableAfterAcknowledge = false;
   eightBit = false;
@@ -24,10 +23,6 @@ export class MapperSeventyThree extends BankedMapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

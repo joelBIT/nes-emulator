@@ -24,7 +24,6 @@ import { Mapper } from "./mapper.js";
  *
  */
 export class MapperOne extends Mapper {
-  id = 1;
   mirrorMode = Mirror.HARDWARE;
 
   shiftRegister = new Uint8Array(1);
@@ -37,10 +36,6 @@ export class MapperOne extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

@@ -13,15 +13,10 @@ import { BankedMapper } from "./bankedMapper.js";
  * Shanghai
  */
 export class MapperNinetyThree extends BankedMapper {
-  id = 93;
   characterRamEnabled = true;
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

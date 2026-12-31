@@ -73,7 +73,6 @@ class BankRegister {
  *
  */
 export class MapperFour extends Mapper {
-  id = 4;
   mirrorMode = Mirror.HARDWARE;
 
   programBankMode = false;
@@ -95,10 +94,6 @@ export class MapperFour extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

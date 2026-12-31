@@ -18,7 +18,6 @@ import { Mapper } from "./mapper.js";
  *
  */
 export class MapperTwoHundredThirtyTwo extends Mapper {
-  id = 232;
   BANKS_PER_BLOCK = 4;
   swappedBlockBits;
   block = 0;
@@ -27,10 +26,6 @@ export class MapperTwoHundredThirtyTwo extends Mapper {
   constructor(programBanks, characterBanks, submapper = 0) {
     super(programBanks, characterBanks);
     this.swappedBlockBits = submapper === 1;
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

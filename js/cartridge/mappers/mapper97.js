@@ -12,14 +12,8 @@ import { Mirror } from "../../mirror.js";
  * Kaiketsu Yanchamaru
  */
 export class MapperNinetySeven extends BankedMapper {
-  id = 97;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

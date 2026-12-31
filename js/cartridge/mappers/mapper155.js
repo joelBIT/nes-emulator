@@ -10,8 +10,6 @@ import { MapperOne } from "./mapper1.js";
  * Tatakae!! Ramen Man
  */
 export class MapperOneHundredFiftyFive extends MapperOne {
-  id = 155;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }

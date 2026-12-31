@@ -9,7 +9,6 @@ import { MapperSixtyFour } from "./mapper64.js";
  * Alien Syndrome
  */
 export class MapperOneHundredFiftyEight extends MapperSixtyFour {
-  id = 158;
   CHARACTER_SIZE = 0x20000;     // Bytes
 
   constructor(programBanks, characterBanks) {

@@ -18,17 +18,12 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperThirtyThree extends Mapper {
-  id = 33;
   mirrorMode = Mirror.HARDWARE;
   programBank = new Uint8Array(2);
   characterBank = new Uint8Array(6);     // Two of 2 KB, then four of 1 KB
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

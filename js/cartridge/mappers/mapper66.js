@@ -17,16 +17,11 @@ import { Mapper } from "./mapper.js";
  *
  */
 export class MapperSixtySix extends Mapper {
-  id = 66;
   characterBank = 0;
   programBank = 0;
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

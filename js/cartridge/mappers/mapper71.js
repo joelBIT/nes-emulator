@@ -20,16 +20,11 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperSeventyOne extends Mapper {
-  id = 71;
   mirrorMode = Mirror.HARDWARE;
   programBank = 0;
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

@@ -20,7 +20,6 @@ import { I2cEeprom } from "../memory/i2cEeprom.js";
  * Rokudenashi Blues
  */
 export class MapperSixteen extends BankedMapper {
-  id = 16;
   submapper;
   eeprom;                 // Undefined on boards without one
   irqEnabled = false;
@@ -33,10 +32,6 @@ export class MapperSixteen extends BankedMapper {
     if (programRAM && submapper !== 4) {
       this.eeprom = new I2cEeprom(programRAM, false);
     }
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

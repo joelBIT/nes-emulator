@@ -47,10 +47,6 @@ export class DMA {
     this.dummy = value;
   }
 
-  setAddress(address) {
-    this.address[0] = address;
-  }
-
   /**
    * If this wraps around (is equal to 0), we know that 256 bytes have been written. Thus, the DMA transfer is finished.
    *

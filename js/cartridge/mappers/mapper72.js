@@ -15,15 +15,10 @@ import { BankedMapper } from "./bankedMapper.js";
  * Moero!! Pro Tennis
  */
 export class MapperSeventyTwo extends BankedMapper {
-  id = 72;
   lastValue = 0;
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

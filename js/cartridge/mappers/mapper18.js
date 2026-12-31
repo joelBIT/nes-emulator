@@ -18,7 +18,6 @@ import { Mirror } from "../../mirror.js";
  * Pizza Pop
  */
 export class MapperEighteen extends BankedMapper {
-  id = 18;
   programRamEnabled = false;
   programRamWritable = false;
   irqEnabled = false;
@@ -28,10 +27,6 @@ export class MapperEighteen extends BankedMapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

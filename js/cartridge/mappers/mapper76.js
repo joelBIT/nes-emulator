@@ -15,8 +15,6 @@ import { MapperTwoHundredSix } from "./mapper206.js";
  *
  */
 export class MapperSeventySix extends MapperTwoHundredSix {
-  id = 76;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }

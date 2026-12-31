@@ -16,17 +16,12 @@ import { Mapper } from "./mapper.js";
  *
  */
 export class MapperOneHundredEightyFive extends Mapper {
-  id = 185;
   submapper;
   characterEnabled = true;
 
   constructor(programBanks, characterBanks, submapper = 0) {
     super(programBanks, characterBanks);
     this.submapper = submapper;
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

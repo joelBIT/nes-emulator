@@ -12,14 +12,8 @@ import { BankedMapper } from "./bankedMapper.js";
  * Urusei Yatsura: Lum no Wedding Bell
  */
 export class MapperOneHundredOne extends BankedMapper {
-  id = 101;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapWriteByCPU(address, data) {

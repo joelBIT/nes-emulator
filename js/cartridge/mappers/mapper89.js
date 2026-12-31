@@ -13,14 +13,8 @@ import { Mirror } from "../../mirror.js";
  * Tenka no Goikenban: Mito Koumon
  */
 export class MapperEightyNine extends BankedMapper {
-  id = 89;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

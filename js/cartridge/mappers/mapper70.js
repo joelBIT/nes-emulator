@@ -14,14 +14,8 @@ import { BankedMapper } from "./bankedMapper.js";
  * Space Shadow
  */
 export class MapperSeventy extends BankedMapper {
-  id = 70;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

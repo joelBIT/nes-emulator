@@ -16,7 +16,6 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperFortyEight extends MapperThirtyThree {
-  id = 48;
   IRQ_DELAY = 3 * 4;      // PPU dots, 4 CPU cycles
 
   irqLatch = 0;

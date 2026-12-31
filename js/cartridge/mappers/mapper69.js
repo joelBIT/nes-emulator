@@ -16,7 +16,6 @@ import { ApuEvent } from "../../apu/events.js";
  *
  */
 export class MapperSixtyNine extends Mapper {
-  id = 69;
   mirrorMode = Mirror.HARDWARE;
   commandRegister = new Uint8Array(1);
   soundRegister = 0;            // Of the Sunsoft 5B, as written to $C000
@@ -37,10 +36,6 @@ export class MapperSixtyNine extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

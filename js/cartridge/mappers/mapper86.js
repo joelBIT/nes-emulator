@@ -13,14 +13,8 @@ import { BankedMapper } from "./bankedMapper.js";
  * Moero!! Pro Yakyuu
  */
 export class MapperEightySix extends BankedMapper {
-  id = 86;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

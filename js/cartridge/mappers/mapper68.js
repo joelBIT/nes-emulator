@@ -24,7 +24,6 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperSixtyEight extends Mapper {
-  id = 68;
   mirrorMode = Mirror.HARDWARE;
 
   programRamEnabled = false;
@@ -36,10 +35,6 @@ export class MapperSixtyEight extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

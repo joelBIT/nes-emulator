@@ -9,8 +9,6 @@ import { MapperTwoHundredSix } from "./mapper206.js";
  * Dragon Buster (Japan)
  */
 export class MapperNinetyFive extends MapperTwoHundredSix {
-  id = 95;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }

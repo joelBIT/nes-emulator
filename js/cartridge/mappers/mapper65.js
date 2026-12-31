@@ -17,7 +17,6 @@ import { Mirror } from "../../mirror.js";
  * Spartan X 2
  */
 export class MapperSixtyFive extends BankedMapper {
-  id = 65;
   programRegister = 0;
   swapMode = false;
   irqEnabled = false;
@@ -26,10 +25,6 @@ export class MapperSixtyFive extends BankedMapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

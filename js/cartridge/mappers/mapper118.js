@@ -17,7 +17,6 @@ import { MapperFour } from "./mapper4.js";
  *
  */
 export class MapperOneHundredEighteen extends MapperFour {
-  id = 118;
   CHARACTER_SIZE = 0x20000;     // Bytes
 
   constructor(programBanks, characterBanks) {

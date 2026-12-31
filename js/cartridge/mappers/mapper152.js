@@ -10,8 +10,6 @@ import { Mirror } from "../../mirror.js";
  * Gegege no Kitarou 2
  */
 export class MapperOneHundredFiftyTwo extends MapperSeventy {
-  id = 152;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }

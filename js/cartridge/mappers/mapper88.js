@@ -11,8 +11,6 @@ import { MapperTwoHundredSix } from "./mapper206.js";
  * Dragon Spirit: Aratanaru Densetsu
  */
 export class MapperEightyEight extends MapperTwoHundredSix {
-  id = 88;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }

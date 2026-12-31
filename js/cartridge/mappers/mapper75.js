@@ -16,15 +16,10 @@ import { MIRROR_MODES } from "./bankedMapper.js";
  * Tetsuwan Atom
  */
 export class MapperSeventyFive extends BankedMapper {
-  id = 75;
   characterRegister = [0, 1];
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

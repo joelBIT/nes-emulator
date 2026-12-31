@@ -13,7 +13,6 @@ import { MapperFour } from "./mapper4.js";
  *
  */
 export class MapperFortySeven extends MapperFour {
-  id = 47;
   PROGRAM_BLOCK = 16;               // 8 KB banks
   CHARACTER_BLOCK = 0x20000;        // Bytes
   BLOCK_BITS = 0x01;

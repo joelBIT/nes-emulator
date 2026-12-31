@@ -19,8 +19,6 @@ import { MapperNine } from "./mapper9.js";
  *
  */
 export class MapperTen extends MapperNine {
-  id = 10;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }

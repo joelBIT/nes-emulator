@@ -11,7 +11,6 @@ import { MapperFour } from "./mapper4.js";
  *
  */
 export class MapperOneHundredNineteen extends MapperFour {
-  id = 119;
   // The banks are kept as positions, where bit 6 of a register has become the bit worth 64 KB
   CHARACTER_RAM_BIT = 0x10000;
 

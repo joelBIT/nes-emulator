@@ -15,7 +15,6 @@ import { MapperSixteen } from "./mapper16.js";
  * Famicom Jump II: Saikyou no 7-nin
  */
 export class MapperOneHundredFiftyThree extends MapperSixteen {
-  id = 153;
   programRamEnabled = false;
   programRegister = 0;
   outerBank = 0;

@@ -18,7 +18,6 @@ import { VrcIrq } from "./vrcIrq.js";
  * Akumajou Densetsu (Castlevania III in Japan)
  */
 export class MapperTwentyFour extends BankedMapper {
-  id = 24;
   swapLines = false;      // Mapper 26 has A0 and A1 the other way around
   irq = new VrcIrq();
   characterRegister = new Array(8);
@@ -26,10 +25,6 @@ export class MapperTwentyFour extends BankedMapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

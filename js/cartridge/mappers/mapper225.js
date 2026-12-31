@@ -19,7 +19,6 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperTwoHundredTwentyFive extends Mapper {
-  id = 225;
   mirrorMode = Mirror.VERTICAL;
   programPage = 0;            // 16 KB bank
   sixteenKilobytes = false;
@@ -28,10 +27,6 @@ export class MapperTwoHundredTwentyFive extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

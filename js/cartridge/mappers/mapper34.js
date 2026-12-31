@@ -20,7 +20,6 @@ import { Mapper } from "./mapper.js";
  *
  */
 export class MapperThirtyFour extends Mapper {
-  id = 34;
   isNINA;
   programBank = 0;
   characterBank = new Uint8Array(2);
@@ -28,10 +27,6 @@ export class MapperThirtyFour extends Mapper {
   constructor(programBanks, characterBanks, isNINA) {
     super(programBanks, characterBanks);
     this.isNINA = isNINA;
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

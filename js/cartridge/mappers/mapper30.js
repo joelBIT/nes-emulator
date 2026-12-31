@@ -15,7 +15,6 @@ import { Mirror } from "../../mirror.js";
  * Mystic Origins
  */
 export class MapperThirty extends BankedMapper {
-  id = 30;
   registerStart;          // Where in memory the register begins
   nameTables;             // "fixed", "one screen" or "switchable"
   characterRamBank = 0;
@@ -24,10 +23,6 @@ export class MapperThirty extends BankedMapper {
     super(programBanks, characterBanks);
     this.registerStart = registerStart;
     this.nameTables = nameTables;
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

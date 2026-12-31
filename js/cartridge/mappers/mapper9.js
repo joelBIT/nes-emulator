@@ -19,7 +19,6 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperNine extends Mapper {
-  id = 9;
   mirrorMode = Mirror.HARDWARE;
 
   latchDataA = new Uint8Array(2);
@@ -33,10 +32,6 @@ export class MapperNine extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

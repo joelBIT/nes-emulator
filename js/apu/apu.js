@@ -358,10 +358,6 @@ export class APU {
     }
   }
 
-  read(address) {
-    return 0x00;
-  }
-
   reset() {
     this.triangleChannel.reset();
     this.noiseChannel.reset();

@@ -15,16 +15,11 @@ import { Mapper } from "./mapper.js";
  *
  */
 export class MapperEleven extends Mapper {
-  id = 11;
   characterBank = 0;
   programBank = 0;
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {

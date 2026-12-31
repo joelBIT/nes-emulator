@@ -11,8 +11,6 @@ import { Mirror } from "../../mirror.js";
  * Vs. Gradius
  */
 export class MapperOneHundredFiftyOne extends MapperSeventyFive {
-  id = 151;
-
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }

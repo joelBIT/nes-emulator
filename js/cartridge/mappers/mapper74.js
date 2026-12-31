@@ -11,7 +11,6 @@ import { MapperFour } from "./mapper4.js";
  *
  */
 export class MapperSeventyFour extends MapperFour {
-  id = 74;
   FIRST_RAM_BANK = 8;       // 1 KB banks
   RAM_BANKS = 2;
 

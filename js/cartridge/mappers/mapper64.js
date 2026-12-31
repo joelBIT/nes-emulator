@@ -17,7 +17,6 @@ import { Mirror } from "../../mirror.js";
  * Skull & Crossbones
  */
 export class MapperSixtyFour extends BankedMapper {
-  id = 64;
   registers = new Uint8Array(16);     // R0 - R9 and RF
   bankSelect = 0;                     // The last value written to $8000
   irqLatch = 0;
@@ -30,10 +29,6 @@ export class MapperSixtyFour extends BankedMapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

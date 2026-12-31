@@ -13,15 +13,10 @@ import { BankedMapper } from "./bankedMapper.js";
  * Famicompo Pico
  */
 export class MapperThirtyOne extends BankedMapper {
-  id = 31;
   bank = new Array(8);
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

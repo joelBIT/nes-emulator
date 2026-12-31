@@ -18,17 +18,12 @@ import { VrcIrq } from "./vrcIrq.js";
  * Tiny Toon Adventures 2 (Japan)
  */
 export class MapperEightyFive extends BankedMapper {
-  id = 85;
   irq = new VrcIrq();
   programRamEnabled = false;
   soundRegister = 0;
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

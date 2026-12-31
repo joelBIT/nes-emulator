@@ -20,7 +20,6 @@ import { Mirror } from "../../mirror.js";
  * Kaiketsu Yanchamaru 2
  */
 export class MapperThirtyTwo extends BankedMapper {
-  id = 32;
   oneScreen;
   programRegister = 0;
   swapMode = false;
@@ -28,10 +27,6 @@ export class MapperThirtyTwo extends BankedMapper {
   constructor(programBanks, characterBanks, submapper = 0) {
     super(programBanks, characterBanks);
     this.oneScreen = submapper === 1;
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

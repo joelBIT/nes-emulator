@@ -15,16 +15,11 @@ import { Mirror } from "../../mirror.js";
  * Uchuusen: Cosmo Carrier
  */
 export class MapperSeventyEight extends BankedMapper {
-  id = 78;
   isHolyDiver;
 
   constructor(programBanks, characterBanks, isHolyDiver = false) {
     super(programBanks, characterBanks);
     this.isHolyDiver = isHolyDiver;
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**

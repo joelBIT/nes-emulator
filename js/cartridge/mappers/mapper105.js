@@ -15,7 +15,6 @@ import { MapperOne } from "./mapper1.js";
  * Nintendo World Championships 1990
  */
 export class MapperOneHundredFive extends MapperOne {
-  id = 105;
   TIME_LIMIT = 0x28000000;      // CPU cycles
   timer = 0;
   seenZero = false;
