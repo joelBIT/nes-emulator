@@ -31,9 +31,12 @@ export class Namco163Audio {
     this.setSubmapper(0);
   }
 
+  /**
+   * A number that no board has, as a bad header can give, counts as not saying which one it is.
+   */
   setSubmapper(submapper) {
     const squarePeak = 95.88 / (8128 / 15 + 100);
-    this.gain = squarePeak * Math.pow(10, this.LEVELS[submapper] / 20) / (15 * 15);
+    this.gain = squarePeak * Math.pow(10, (this.LEVELS[submapper] ?? this.LEVELS[0]) / 20) / (15 * 15);
   }
 
   write(address, data) {

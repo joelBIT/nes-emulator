@@ -18,6 +18,10 @@ class HighPassFilter {
     this.previousInput = input;
     return this.previousOutput;
   }
+
+  reset() {
+    this.previousInput = this.previousOutput = 0.0;
+  }
 }
 
 /**
@@ -34,6 +38,10 @@ class LowPassFilter {
   apply(input) {
     this.previousOutput += this.factor * (input - this.previousOutput);
     return this.previousOutput;
+  }
+
+  reset() {
+    this.previousOutput = 0.0;
   }
 }
 
@@ -139,6 +147,7 @@ export class NesApuProcessor extends AudioWorkletProcessor {
     this.queue = [];
     this.offset = null;
     this.apu.reset();
+    this.filters.forEach(filter => filter.reset());     // They would carry the last game's signal into the next
     this.audioTime = 0.0;
   }
 }
