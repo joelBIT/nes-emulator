@@ -85,6 +85,7 @@ import { MapperOneHundredFiftyEight } from "./mappers/mapper158.js";
 import { MapperOneHundredFiftyNine } from "./mappers/mapper159.js";
 import { MapperOneHundredEightyFour } from "./mappers/mapper184.js";
 import { MapperOneHundredSeventyTwo } from "./mappers/mapper172.js";
+import { MapperOneHundredFortyEight } from "./mappers/mapper148.js";
 
 /**
  * A Cartridge contains game code and data, i.e., Program Rom, Mapper and an 8-kilobyte Pattern table. An NES cartridge
@@ -533,6 +534,9 @@ export class Cartridge {
         break;
       case 105:
         this.mapper = new MapperOneHundredFive(this.programBanks, this.characterBanks);
+        break;
+      case 148:
+        this.mapper = new MapperOneHundredFortyEight(this.programBanks, this.characterBanks);
         break;
       case 151:
         this.mapper = new MapperOneHundredFiftyOne(this.programBanks, this.characterBanks);

@@ -225,6 +225,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 118: TxSROM (TKSROM and TLSROM)
       - Mapper 119: TQROM
       - Mapper 140: Jaleco JF-11 and JF-14
+      - Mapper 148: Sachen SA-008-A and Tengen 800008
       - Mapper 151: Konami VRC1 on the Vs. System (without its coin slot)
       - Mapper 152: Bandai 74161 with screen select
       - Mapper 153: Bandai LZ93D50 with PRG RAM
