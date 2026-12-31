@@ -192,7 +192,6 @@ export class APU {
 
       case 0x4003:
         this.squareChannel1.setReloadValue(((data & 0x07) << 8) | (this.squareChannel1.getSequencerReload() & 0x00FF));
-        this.squareChannel1.reloadTimer();
         this.squareChannel1.restartSequence();
         this.squareChannel1.startEnvelope();
         break;
@@ -222,7 +221,6 @@ export class APU {
 
       case 0x4007:
         this.squareChannel2.setReloadValue(((data & 0x07) << 8) | (this.squareChannel2.getSequencerReload() & 0x00FF));
-        this.squareChannel2.reloadTimer();
         this.squareChannel2.startEnvelope();
         this.squareChannel2.restartSequence();
         break;
@@ -247,7 +245,6 @@ export class APU {
 
       case 0x400B:
         this.triangleChannel.setReloadValue(((data & 0x07) << 8) | (this.triangleChannel.getSequencerReload() & 0x00FF));
-        this.triangleChannel.reloadTimer();
         this.triangleChannel.setReloadLinear();
         break;
 

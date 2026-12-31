@@ -68,7 +68,6 @@ export class Mmc5Audio {
       square.setReloadValue((square.getSequencerReload() & 0xFF00) | data);
     } else if (register === 3) {
       square.setReloadValue(((data & 0x07) << 8) | (square.getSequencerReload() & 0x00FF));
-      square.reloadTimer();
       square.restartSequence();
       square.startEnvelope();
     }

@@ -72,10 +72,6 @@ export class SquareChannel {
     this.waveform = this.dutyCycleSequences[index];
   }
 
-  reloadTimer() {
-    this.sequencer.reloadTimer();
-  }
-
   setReloadValue(value) {
     this.sequencer.setReloadValue(value);
   }
