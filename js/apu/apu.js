@@ -18,7 +18,7 @@ import { Vrc7Audio } from "./channels/vrc7.js";
  * sounds, they need to be enabled. Channels are toggled on and off via port $4015.
  */
 export class APU {
-  clockCounter = new Uint32Array(1);
+  clockPhase = 0;         // NES clocks into the current APU cycle, which is six of them
   region = Region.NTSC;
 
   // The square channels' levels since the last output sample, see mixedOutputSample()
@@ -108,7 +108,7 @@ export class APU {
    * The beats that change notes come from the frame counter next to the CPU, see ApuEvent.
    */
   clock() {
-    if (this.clockCounter[0] % 6 === 0) {
+    if (this.clockPhase === 0) {
       this.squareChannel1.clock();
       this.square1Output = this.squareChannel1.getOutput();
 
@@ -145,7 +145,7 @@ export class APU {
       }
     }
 
-    this.clockCounter[0]++;
+    this.clockPhase = (this.clockPhase + 1) % 6;
   }
 
   /**
@@ -366,7 +366,7 @@ export class APU {
     this.sunsoft5b.reset();
     this.vrc6.reset();
     this.vrc7.reset();
-    this.clockCounter[0] = 0x00000000;
+    this.clockPhase = 0;
     this.square1Output = 0.0;
     this.square2Output = 0.0;
     this.square1Sum = this.square2Sum = this.summedClocks = 0;

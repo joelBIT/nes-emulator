@@ -21,7 +21,7 @@ let owed = 0;                             // Elapsed time that has not been emul
 let refreshInterval = frameDuration;      // Running average of the milliseconds between screen refreshes
 
 const SAVE_INTERVAL = 1000;               // Milliseconds between checks for unsaved progress
-let battery = null;                       // {key, ram} of the running game, if it keeps its progress
+let battery = null;                       // {key, ram, excess} of the running game, if it keeps its progress
 let loadCount = 0;                        // Tells a load that another game was chosen while it waited
 
 setInterval(saveProgress, SAVE_INTERVAL);
@@ -33,10 +33,13 @@ async function saveProgress() {
   if (!battery?.ram.changed) {
     return;
   }
-  const {key, ram} = battery;
+  const {key, ram, excess} = battery;
   ram.changed = false;
+  const save = new Uint8Array(ram.data.length + excess.length);    // A copy, as the game keeps writing
+  save.set(ram.data);
+  save.set(excess, ram.data.length);
   try {
-    await writeSave(key, ram.data.slice());     // A copy, as the game keeps writing
+    await writeSave(key, save);
   } catch (error) {
     ram.changed = true;                         // Try again later
     console.warn('Could not save the game', error);
@@ -121,15 +124,17 @@ async function loadGame(rom) {
     const key = gameKey(rom);
     try {
       const saved = await readSave(key);
+      let excess = new Uint8Array(0);     // Of a save larger than the RAM, kept so that saving does not lose it
       if (saved) {
         const {data} = cartridge.programRAM;
         // A save smaller than the RAM, from when the game was given less of it, is repeated in every bank
         for (let offset = 0; offset < data.length; offset += saved.length) {
-          data.set(saved, offset);
+          data.set(saved.subarray(0, data.length - offset), offset);
         }
+        excess = saved.slice(data.length);
         cartridge.loadTrainer();      // The save replaced it
       }
-      newBattery = {key, ram: cartridge.programRAM};
+      newBattery = {key, ram: cartridge.programRAM, excess};
     } catch (error) {
       // Saving is left off, so that an earlier save is not overwritten with an empty one
       console.warn('Could not read the saved game', error);
