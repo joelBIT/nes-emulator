@@ -116,6 +116,20 @@ export class Mapper {
   }
 
   /**
+   * @returns {boolean} true if the mapper has to follow the PPU's address, see addressChanged()
+   */
+  watchesAddresses() {
+    return false;
+  }
+
+  /**
+   * Called with each address the PPU reads or writes, and the ones the CPU leaves on its bus through $2006 and $2007.
+   */
+  addressChanged(address) {
+
+  }
+
+  /**
    * @returns {boolean} true if the mapper counts rises of the PPU's A12 address line, see a12Rise()
    */
   watchesA12() {

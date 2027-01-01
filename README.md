@@ -219,6 +219,7 @@ from the root folder of the project. Then go to <b>localhost:8080</b> in a brows
       - Mapper 93: Sunsoft-2 on Sunsoft-3R
       - Mapper 94: HVC-UN1ROM
       - Mapper 95: Namcot 3425
+      - Mapper 96: Oeka Kids (not playable, as its drawing tablet is not supported)
       - Mapper 97: Irem TAM-S1
       - Mapper 101: Jaleco JF-10
       - Mapper 105: NES-EVENT

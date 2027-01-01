@@ -66,6 +66,7 @@ class PPU {
   mapper;                    // The cartridge's, kept here as it is needed all the time
   watchesA12 = false;
   watchesTiles = false;
+  watchesAddresses = false;
   nameTablePatterns = false;
   canvas = new Canvas();
 
@@ -78,6 +79,7 @@ class PPU {
     this.mapper = cartridge.getMapper();
     this.watchesA12 = this.mapper.watchesA12();
     this.watchesTiles = this.mapper.watchesTiles();
+    this.watchesAddresses = this.mapper.watchesAddresses();
     this.nameTablePatterns = this.mapper.usesNameTablesForPatterns();
   }
 
@@ -164,6 +166,7 @@ class PPU {
       this.scrollVRAM.incrementScrollY();
     } else {
       this.scrollVRAM.setRegister(this.scrollVRAM.getRegister() + this.controlRegister.getIncrementMovement());
+      this.reportAddress(this.scrollVRAM.getRegister());
     }
   }
 
@@ -732,6 +735,9 @@ class PPU {
         } else {
           this.scrollTRAM.setRegister((this.scrollTRAM.getRegister() & 0xFF00) | data);     // Tram holds the desired scroll address which the PPU uses to refresh VRAM
           this.scrollVRAM.setRegister(this.scrollTRAM.getRegister());
+          if (!this.isDrawing()) {
+            this.reportAddress(this.scrollVRAM.getRegister());
+          }
           this.addressLatch = 0;
         }
         break;
@@ -749,8 +755,18 @@ class PPU {
     }
   }
 
+  /**
+   * For the mappers that follow the PPU's address bus.
+   */
+  reportAddress(address) {
+    if (this.watchesAddresses) {
+      this.mapper.addressChanged(address & 0x3FFF);
+    }
+  }
+
   readMemory(address) {
     address &= 0x3FFF;
+    this.reportAddress(address);
     if (address >= 0x0000 && address <= 0x1FFF) {
       if (this.nameTablePatterns) {
         const nameTable = this.mapper.nameTableAt(address, this.nameTables);
@@ -787,6 +803,7 @@ class PPU {
 
   writeMemory(address, data) {
     address &= 0x3FFF;
+    this.reportAddress(address);
     if (address >= 0x0000 && address <= 0x1FFF) {
       const nameTable = this.nameTablePatterns ? this.mapper.nameTableAt(address, this.nameTables) : undefined;
       if (nameTable) {
